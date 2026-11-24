@@ -41,7 +41,8 @@ def main():
         context=browser.new_context(viewport={'width':1400,'height':900},reduced_motion='reduce',locale='zh-CN')
         page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.set_content(HTML);page.add_style_tag(content=CSS)
         page.add_script_tag(content=FIXTURE);page.add_script_tag(content=read('tests/browser-mock.js'))
-        page.evaluate("chrome.storage.local.set({'gtn:setting:autoLoadHistory':true,'gtn:setting:scrollFallback':true})")
+        # This suite asserts indexing/order for BOTH roles; v1.8.2 defaults to prompts.
+        page.evaluate("chrome.storage.local.set({'gtn:setting:includeAssistant':true,'gtn:setting:autoLoadHistory':true,'gtn:setting:scrollFallback':true})")
         page.evaluate('''()=>{globalThis.networkCalls=0;globalThis.scrollCalls=0;globalThis.fetch=()=>{networkCalls++;throw Error('Network must not be used');};const native=Element.prototype.scrollTo;Element.prototype.scrollTo=function(...args){scrollCalls++;return native.apply(this,args);};const win=window.scrollTo;window.scrollTo=(...args)=>{scrollCalls++;return win(...args);};globalThis.__testLocation={href:'https://chatgpt.com/c/passive'};}''')
         for f in ['src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','src/styles.js']:page.add_script_tag(content=read(f))
         source='((location)=>{'+read('src/content.js')+'})(globalThis.__testLocation);';page.add_script_tag(content=source)

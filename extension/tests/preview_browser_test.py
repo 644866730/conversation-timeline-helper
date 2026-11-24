@@ -15,7 +15,7 @@ FIXTURE=r'''(() => {
  const f=globalThis.PF={closed:0,opens:0,reset:false,delay:0,lock:false,overlap:true,replace:false,shift:false,modal:null};
  Object.defineProperty(f,'root',{get:()=>document.querySelector('#chat-scroll')});
  f.open=function(native=false){
-  f.opens++;const modal=document.createElement(native?'dialog':'div');modal.id='native-preview';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+  f.opens++;const modal=document.createElement(native?'dialog':'div');modal.id='native-preview';modal.dataset.testid='image-viewer';modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
   Object.assign(modal.style,{position:'fixed',inset:'0',width:'100vw',height:'100vh',maxWidth:'none',maxHeight:'none',margin:'0',border:'0',zIndex:'1000',background:'#263337ee'});
   const text=document.createElement('p');text.textContent='本地图片预览模拟 · 关闭后保持阅读位置';Object.assign(text.style,{color:'#fff',position:'absolute',top:'40%',left:'30%'});
   const close=document.createElement('button');close.id='close-image';close.textContent='×';close.setAttribute('aria-label','关闭图片预览');
@@ -36,7 +36,7 @@ FIXTURE=r'''(() => {
 def main():
  ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('--baseline',type=Path);ap.add_argument('--match',default='');ap.add_argument('--chromium',default=shutil.which('chromium'));args=ap.parse_args();baseline=args.baseline is not None
  if baseline:
-  oldread=nb.read;nb.read=lambda f:(args.baseline/f).read_text() if (args.baseline/f).exists() else ('' if f=='src/preview-guard.js' else oldread(f))
+  oldread=nb.read;nb.read=lambda f:(args.baseline/f).read_text(encoding='utf-8') if (args.baseline/f).exists() else ('' if f=='src/preview-guard.js' else oldread(f))
  results=[];out=ROOT/'tests/results';out.mkdir(exist_ok=True)
  with sync_playwright() as pw:
   browser=pw.chromium.launch(executable_path=args.chromium,headless=True,args=['--no-sandbox']);context=browser.new_context(viewport={'width':1400,'height':900},reduced_motion='reduce',locale='zh-CN');expect.set_options(timeout=4000)
@@ -63,6 +63,48 @@ def main():
   def focus_restore(h):
    before=top(h);show(h,reset=True,overlap=False);click_close(h);same(h,before);idle(h)
   run('Immediate native autofocus to stale old attachment is corrected to actual viewport',focus_restore)
+  def immediate_manual_after_close(h,kind):
+   show(h,overlap=False)
+   before=h.page.evaluate("kind=>{PF.close();const e=kind==='wheel'?new WheelEvent('wheel',{bubbles:true,composed:true,deltaY:320}):kind==='touch'?new Event('touchstart',{bubbles:true,composed:true}):kind==='pointer'?new PointerEvent('pointerdown',{bubbles:true,composed:true}):new KeyboardEvent('keydown',{key:'PageDown',bubbles:true,composed:true});PF.root.dispatchEvent(e);PF.root.scrollTop+=320;return PF.root.scrollTop}",kind)
+   done(h);same(h,before);assert h.status()['preview']['outcome']=='user',h.status()['preview']
+  for kind in ['wheel','touch','pointer','keyboard']:
+   run('Immediate post-close '+kind+' before MutationObserver yields to manual reading',lambda h,k=kind:immediate_manual_after_close(h,k))
+  def residual_scroll_lock(h):
+   show(h,overlap=False)
+   before=top(h)
+   h.page.evaluate("PF.close();document.body.setAttribute('data-scroll-locked','1')")
+   h.page.mouse.move(720,500)
+   h.page.mouse.wheel(0,320)
+   h.page.wait_for_function('previous => PF.root.scrollTop > previous',arg=before)
+   after=top(h)
+   h.page.evaluate("document.body.removeAttribute('data-scroll-locked')")
+   done(h);same(h,after)
+   assert h.status()['preview']=={'stage':'idle','corrections':0,'outcome':'user'},h.status()['preview']
+  run('Manual wheel owns the viewport while native scroll-lock cleanup is pending',residual_scroll_lock)
+  def ordinary_dialog(h,modal):
+   before=top(h)
+   h.page.evaluate("modal=>{const d=document.createElement('div');d.id='ordinary-dialog';d.setAttribute('role','dialog');d.setAttribute('aria-modal',String(modal));d.textContent='普通分享或显示设置';Object.assign(d.style,{position:'fixed',top:'200px',left:'400px',width:'320px',height:'180px',background:'white',zIndex:'1000'});document.body.append(d)}",modal)
+   h.page.wait_for_timeout(250)
+   assert h.status()['preview']['stage']==('open' if modal else 'idle'),h.status()['preview']
+   h.page.evaluate('PF.root.scrollTop+=320')
+   after=top(h)
+   h.page.evaluate("document.querySelector('#ordinary-dialog').remove()")
+   done(h);same(h,after)
+   assert h.status()['preview']['corrections']==0,h.status()['preview']
+   assert after>before
+  run('Non-modal role dialog never activates preview restoration',lambda h:ordinary_dialog(h,False))
+  run('Ordinary modal settings dialog pauses navigation but never restores a stale position',lambda h:ordinary_dialog(h,True))
+  def ordinary_after_media_button(h):
+   # A pointerdown on the media control can precede an unrelated modal.
+   h.page.locator('#open-image').dispatch_event('pointerdown')
+   ordinary_dialog(h,True)
+  run('A media opener gesture alone cannot authorize restoration for an ordinary modal',ordinary_after_media_button)
+  def one_restore(h):
+   before=top(h);show(h,reset=True,overlap=False);h.page.locator('#close-image').click(force=True);h.page.wait_for_timeout(260);same(h,before)
+   changes=h.status()['preview']['corrections'];assert changes==1,h.status()['preview']
+   h.page.evaluate('PF.root.scrollTop+=320');after=top(h);done(h);same(h,after)
+   assert h.status()['preview']['corrections']==1,h.status()['preview']
+  run('Completed media restoration relinquishes the viewport instead of pursuing the old checkpoint',one_restore)
   if not baseline:
    def delayed(h):
     before=top(h);show(h,reset=True,delay=480,overlap=False);h.page.keyboard.press('Escape');done(h);same(h,before);idle(h)
@@ -79,6 +121,14 @@ def main():
     h.page.evaluate('NF.root.scrollTop=0');h.scan();assert h.status()['loaded']==count;assert h.status()['preview']['stage']=='open'
     h.page.wait_for_timeout(250);click_close(h);same(h,before);assert h.status()['loaded']==count
    run('Inert aria-hidden and scroll-lock do not erase index or overwrite checkpoint',index_lock)
+   def lock_leads_portal(h):
+    before=top(h)
+    h.page.evaluate("document.body.setAttribute('data-scroll-locked','1')")
+    h.page.wait_for_function("Boolean(document.querySelector('#gpt-timeline-next-root')?.hasAttribute('data-preview-blocked'))")
+    h.page.evaluate('PF.reset=true;PF.overlap=false;PF.open()')
+    click_close(h);same(h,before)
+    assert h.status()['preview']['corrections']==1,h.status()['preview']
+   run('Early native scroll-lock can precede a real media viewer without losing the checkpoint',lock_leads_portal)
    def modal_idle(h):
     show(h);calls=h.page.evaluate('NF.scrollCalls');h.page.wait_for_timeout(1500);assert h.page.evaluate('NF.scrollCalls')==calls
     h.page.keyboard.press('Alt+Shift+ArrowUp');h.page.wait_for_timeout(250);assert h.page.evaluate('NF.scrollCalls')==calls;idle(h);click_close(h)
@@ -96,7 +146,7 @@ def main():
     show(h,reset=True,overlap=False);h.ev("__testLocation.href='https://chatgpt.com/c/other-conversation';window.dispatchEvent(new PopStateEvent('popstate'))");h.page.wait_for_timeout(200);click_close(h);assert top(h)<2000,'Old route checkpoint restored into new conversation'
    run('Conversation change discards preview checkpoint',route_change)
    def user_wheel(h):
-    show(h,reset=True,overlap=False);h.page.locator('#close-image').click(force=True);h.page.wait_for_timeout(180);h.page.mouse.move(720,500);h.page.mouse.wheel(0,320);h.page.wait_for_timeout(250);now=top(h);h.page.wait_for_timeout(1100);same(h,now);assert h.status()['preview']['outcome']=='user'
+    show(h,reset=True,overlap=False);h.page.locator('#close-image').click(force=True);h.page.wait_for_timeout(180);h.page.mouse.move(720,500);h.page.mouse.wheel(0,320);h.page.wait_for_timeout(250);now=top(h);writes=h.status()['preview']['corrections'];h.page.wait_for_timeout(1100);same(h,now);assert h.status()['preview']['stage']=='idle';assert h.status()['preview']['corrections']==writes
    run('New manual scrolling after close cancels remaining correction window',user_wheel)
    def pointer(h):
     show(h,overlap=False);h.page.locator('#close-image').click(force=True);h.page.wait_for_timeout(90);h.page.mouse.click(650,430);h.page.evaluate('PF.root.scrollTop=777');done(h);same(h,777)
@@ -148,6 +198,7 @@ def main():
     h.page.evaluate("NF.reverse=true;NF.virtual()");h.page.wait_for_timeout(220);h.page.evaluate("const b=document.createElement('button');b.id='open-image';b.textContent='preview';b.onclick=()=>PF.open();document.querySelector('[data-message-id=\"m-118\"]').append(b)")
     h.page.wait_for_timeout(250);h.scan();before=top(h);show(h,overlap=False);h.page.evaluate('PF.root.scrollTop=-5000');h.page.wait_for_timeout(160);click_close(h);same(h,before)
    run('Column reverse negative scroll frame is restored after preview',reverse_root)
-  report={'mode':'LOCAL Chromium fixtures; real isolated worlds; mocked Chrome APIs; not a live account','version':'1.4.1 baseline' if baseline else json.loads((ROOT/'manifest.json').read_text(encoding='utf-8'))['version'],'browser':browser.version,'passed':sum(t['status']=='passed' for t in results),'failed':sum(t['status']=='failed' for t in results),'tests':results}
-  (out/('preview-baseline-results.json' if baseline else 'preview-results.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n');print('RESULT',report['passed'],'passed',report['failed'],'failed',flush=True);browser.close();return int(report['failed']>0)
+  tested_root=args.baseline if baseline else ROOT
+  report={'mode':'LOCAL Chromium fixtures; real isolated worlds; mocked Chrome APIs; not a live account','version':json.loads((tested_root/'manifest.json').read_text(encoding='utf-8'))['version'],'baseline':baseline,'browser':browser.version,'passed':sum(t['status']=='passed' for t in results),'failed':sum(t['status']=='failed' for t in results),'tests':results}
+  (out/('preview-baseline-results.json' if baseline else 'preview-results.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print('RESULT',report['passed'],'passed',report['failed'],'failed',flush=True);browser.close();return int(report['failed']>0)
 if __name__=='__main__':raise SystemExit(main())

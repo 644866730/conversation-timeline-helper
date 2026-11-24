@@ -7,7 +7,7 @@ button,input,select{font:inherit;color:inherit}
 button{appearance:none;cursor:pointer;background:none;border:0;padding:0;touch-action:manipulation}
 button:disabled{opacity:.45;cursor:default}
 button:not(.timeline-dot):focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+svg{width:18px;height:18px;display:block;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 button svg{flex:none}
 ::selection{background:var(--mint);color:var(--ink)}
 .chatgpt-timeline-bar{pointer-events:auto}

@@ -1,14 +1,18 @@
-# 对话时间轴助手 · v1.8.1
+# 对话时间线 · v1.9.3
 
-**Conversation Timeline Helper** — 为 ChatGPT 与 Gemini 网页提供时间轴、消息搜索、收藏和章节导航的非官方 Manifest V3 扩展，适用于 Microsoft Edge 与 Chrome。
+**Conversation Timeline** 为 ChatGPT 与 Gemini 网页提供时间轴、消息搜索、收藏和章节导航，适用于 Microsoft Edge 和 Chrome。
 
-固定高度、无滑条：顶部对应本页加载过的最旧消息，底部对应最新消息；消息增多时，旧节点逐渐压密。只观察当前页面实际加载内容，不扫描账号中的其他会话，不后台补全全部历史。
+**[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
+
+固定高度的时间轴按消息顺序排列。ChatGPT 打开对话后，可在阅读原位索引当前分支中页面已持有的消息。Gemini 的时间轴随实际加载的消息更新。
 
 [产品网站](https://644866730.github.io/conversation-timeline-helper/) · [隐私政策](https://644866730.github.io/conversation-timeline-helper/privacy.html) · [English privacy policy](https://644866730.github.io/conversation-timeline-helper/privacy-en.html) · [使用帮助](https://644866730.github.io/conversation-timeline-helper/support.html) · [问题反馈](https://github.com/644866730/conversation-timeline-helper/issues)
 
-## 本次修复 · v1.8.1
+## 近期更新
 
-目录入口与时间轴轨道整体下移 64px，为网页右上角的下载、全屏等原生操作留出空间；轨道底部仍保留 40px，入口不会遮住最旧节点。更新扩展并刷新对话网页后生效。
+- 品牌图标采用紫罗兰渐变的交叠对话气泡。
+- 刷新 ChatGPT 后定位到最新一轮，包括页面已显示的思考或生成状态。
+- 近距离跳转采用可中断的短过渡。远距离优先使用网页已有的节点坐标。
 
 ## 功能
 
@@ -39,7 +43,7 @@
 
 ## 安装源码版本
 
-当前版本 **1.8.1**，清单最低 Chromium 版本要求为 **120**。公开源码和网站不代表此版本已通过 Edge Add-ons 或 Chrome 网上应用店审核。
+当前源码版本为 **1.9.3**，最低 Chromium 版本为 **120**。商店可安装的版本以商店页面为准。
 
 1. 使用 **Code → Download ZIP** 并解压，或克隆本仓库。
 2. 在 Edge 打开 `edge://extensions/`，或在 Chrome 打开 `chrome://extensions/`，开启开发者模式。
@@ -109,10 +113,10 @@ v1.8.0 验证基线共 **300 项自动检查通过**：116 项 Node 检查、66 
 
 ```sh
 # 商店上传包：manifest.json 在 ZIP 根目录，仅运行与许可文件
-python tools/package_store.py --output ../dist/Conversation-Timeline-Helper-v1.8.1-store-upload.zip
+python tools/package_store.py --output ../dist/Conversation-Timeline-v1.9.3-store-upload.zip
 
 # 完整工程包：含源码、测试、演示与开发文档
-python tools/package.py --output ../dist/Conversation-Timeline-Helper-v1.8.1-source.zip
+python tools/package.py --output ../dist/Conversation-Timeline-v1.9.3-source.zip
 ```
 
 不要把整个仓库 ZIP 或带顶层目录的源码包作为商店上传包。网站页面和内置隐私披露应保持一致；商店分发、审核与更新由对应平台处理。

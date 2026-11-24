@@ -5,11 +5,11 @@
 (function (global) {
   'use strict';
   const P = global.GTNextNavigationCore, A = global.GTNextAdapter;
-  const BUS = 'gtn-navigation-v1';
+  const BUS = 'gtn-navigation-v2';
   function create(hooks) {
     let task = null, destroyed = false, points = new Map(), previousRoot = null;
     let last = {stage: 'idle', method: '', steps: 0, reason: '', durationMs: 0};
-    const pending = new Map();
+    const pending = new Map(), listeners = [];
     const currentRoute = () => location.origin + location.pathname;
     const emit = (stage, extra = {}) => { last = {...last, stage, ...extra}; hooks.progress?.({...last}); };
     const requestId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,'0')).join('');
@@ -21,10 +21,29 @@
       pending.get(m.requestId)?.(m);
     }
     window.addEventListener('message', receive);
+    // Own cancellation at the earliest page capture boundary. A website may
+    // stop a wheel/touch event before it reaches the controller's document
+    // listener; the navigator must not depend on that listener for ownership.
+    const readingKeys = new Set(['Escape','ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ','Spacebar']);
+    function interaction(event) {
+      if (event.type === 'keydown' && !readingKeys.has(event.key)) return;
+      if (event.type === 'pointermove' && !event.buttons) return;
+      const path = event.composedPath?.() || [];
+      // Preserve the shadow controller's Escape semantics and let the explicit
+      // Cancelling/retrying buttons receive their clicks before the notice disappears.
+      if (event.key === 'Escape' && path.some(node => node?.id === 'gpt-timeline-next-root')) return;
+      if (['pointerdown','pointermove','touchstart','touchmove'].includes(event.type) &&
+          path.some(node => ['cancel-jump','retry-jump'].includes(node?.dataset?.action))) return;
+      cancel('user');
+    }
+    for (const type of ['wheel','touchstart','touchmove','pointerdown','pointermove','keydown']) {
+      window.addEventListener(type,interaction,{capture:true,passive:true});
+      listeners.push(() => window.removeEventListener(type,interaction,true));
+    }
     function cancel(reason = 'user') {
       if (!task) return;
       const t = task; task = null; t.controller.abort();
-      if (t.requestId) post({type: 'cancel', requestId: t.requestId});
+      // Cancelling is pure teardown. The reader's input owns the next move.
       emit('cancelled', {reason, durationMs: Math.round(performance.now() - t.started)});
     }
     function valid(t) {
@@ -39,11 +58,42 @@
       });
     }
     const getItem = key => hooks.items().find(m => m.key === key || m.aliases?.includes(key));
-    function scroll(root, position, behavior = 'instant') {
+    function scroll(root, position) {
       const b = A.scrollBounds(root), top = Math.max(b.min,Math.min(b.max,position));
-      if (A.isDocumentScroller(root)) window.scrollTo({top, behavior}); else root.scrollTo({top, behavior});
+      const options = {top, behavior: 'instant'};
+      if (A.isDocumentScroller(root)) window.scrollTo(options); else root.scrollTo(options);
     }
     function viewport(root) { return A.isDocumentScroller(root) ? innerHeight : root.clientHeight; }
+    const clearance = root => Math.max(20, 84 - A.viewportTop(root));
+    function land(t, root, top) {
+      const start = A.scrollTop(root), distance = top - start;
+      if (Math.abs(distance) <= 3) return true;
+      if (t.method !== 'direct' || !hooks.motion?.() || Math.abs(distance) < 24 || Math.abs(distance) > viewport(root) * 1.25) {
+        scroll(root, top);
+        return true;
+      }
+      return new Promise(resolve => {
+        const since = performance.now(), duration = Math.min(190, 105 + Math.abs(distance) * .12);
+        let frame, expected = start;
+        const complete = ok => {
+          cancelAnimationFrame(frame);
+          t.controller.signal.removeEventListener('abort', abort);
+          resolve(ok);
+        };
+        const abort = () => complete(false);
+        function tick(now) {
+          if (!valid(t)) { complete(false); return; }
+          if (!root.isConnected || Math.abs(A.scrollTop(root) - expected) > 2) { cancel('scroll-changed'); return; }
+          const fraction = Math.max(0, Math.min(1, (now - since) / duration));
+          scroll(root, start + distance * (1 - (1 - fraction) ** 3));
+          expected = A.scrollTop(root);
+          if (fraction < 1) frame = requestAnimationFrame(tick);
+          else complete(true);
+        }
+        t.controller.signal.addEventListener('abort', abort, {once:true});
+        frame = requestAnimationFrame(tick);
+      });
+    }
     function measure(root, node) { return node.getBoundingClientRect().top - A.viewportTop(root) + A.scrollTop(root); }
     function record(items) {
       const live = items.filter(m => m.target?.isConnected);
@@ -57,31 +107,72 @@
         if (shift !== null && Math.abs(shift) > 1) for (const p of points.values()) p.y += shift;
       }
       previousRoot = root;
-      for (const m of live) points.set(m.key, {y: measured.get(m.key), index: m.virtualIndex,
-        keys: P.identities(m), witnesses: live.filter(n => n.key !== m.key && Number.isInteger(n.virtualIndex)).slice(0,6).map(n => [n.key,n.virtualIndex])});
+      for (const m of live) points.set(m.key, {y: measured.get(m.key)});
+    }
+    function frameOf(root) {
+      const rect = root.getBoundingClientRect();
+      return [A.scrollTop(root),root.scrollHeight,root.clientHeight,root.clientWidth,rect.top,rect.left];
+    }
+    const sameFrame = (a,b) => Array.isArray(b) && b.length===a.length && a.every((n,i) => Number.isFinite(b[i]) && Math.abs(n-b[i])<=2);
+    const mountedKeys = items => items.filter(item => item.target?.isConnected).map(item => item.key).join('|');
+    async function waitAfterMove(t,root,ms,pageBefore=null) {
+      const {scrollHeight,clientHeight} = root;
+      const position = A.scrollTop(root);
+      if (!await sleep(t,ms)) return false;
+      // A native prepend can resize or replace the scroll container. Only
+      // compare positions while the same coordinate system still applies.
+      if (!root.isConnected || root!==A.findConversationScroller() || root.scrollHeight!==scrollHeight ||
+          root.clientHeight!==clientHeight || Math.abs(A.scrollTop(root)-position)<=2) return true;
+      if (pageBefore!==null) {
+        hooks.scan(); if (!valid(t)) return false;
+        if (mountedKeys(hooks.items())!==pageBefore) return true;
+      }
+      // Wheel motion consumed by an earlier site handler or a continuing
+      // touch gesture may move this viewport without reaching our listeners.
+      cancel('scroll-changed'); return false;
     }
     async function nativeSeek(t, item) {
       if (hooks.platform?.() === 'gemini' || (!hooks.platform && A.platform() === 'gemini')) return false;
-      const p = points.get(item.key), witnesses = p?.witnesses || [];
-      const calibrated = witnesses.some(([key,index]) => { const m = getItem(key); return m?.target?.isConnected && m.virtualIndex === index; });
-      t.requestId = requestId();
+      const keys = P.identities(item).slice(0,32);
+      const root = A.findConversationScroller();
+      if (!keys.length || !root?.isConnected || A.isDocumentScroller(root)) return false;
+      const frame = frameOf(root), id = requestId();
       const result = await new Promise(resolve => {
         let timer;
-        const done = value => { clearTimeout(timer); pending.delete(t.requestId); t.controller.signal.removeEventListener('abort',abort); resolve(value); };
+        const done = value => {
+          clearTimeout(timer); pending.delete(id); t.controller.signal.removeEventListener('abort',abort);
+          resolve(value);
+        };
         const abort = () => done({accepted: false});
-        pending.set(t.requestId,done); timer = setTimeout(() => done({accepted: false}),400);
+        pending.set(id,done); timer = setTimeout(abort,400);
         t.controller.signal.addEventListener('abort',abort,{once: true});
-        post({type:'seek',requestId:t.requestId,route:currentRoute(),deadline:Date.now()+700,
-          keys:P.identities(item),index:Number.isInteger(p?.index)?p.index:null,calibrated});
+        post({type:'measure',requestId:id,route:currentRoute(),deadline:Date.now()+700,keys});
       });
       if (!valid(t)) return false;
-      if (result.accepted) {
-        t.method = 'native'; emit('locating', {method:'native'});
-        // Private helper acknowledgement only starts a verification wait.
-        for (let i=0;i<7 && valid(t);i++) {
-          await sleep(t,130); if (!valid(t)) break;
-          hooks.scan(); if (getItem(t.key)?.target?.isConnected) return true;
+      // A user or site might scroll without delivering a gesture to the
+      // extension. A late measurement must not override that movement.
+      const currentFrame = frameOf(root);
+      if (root!==A.findConversationScroller() || !root.isConnected || Math.abs(currentFrame[0] - frame[0]) > 2) {
+        cancel('scroll-changed'); return false;
+      }
+      if (!sameFrame(frame,currentFrame) || !result.accepted || !sameFrame(frame,result.frame) || !Number.isFinite(result.offset)) return false;
+      const {min,max} = A.scrollBounds(root);
+      if (result.offset < min || result.offset > max + viewport(root)) return false;
+      t.method = 'native'; emit('locating', {method:'native'});
+      hooks.direction?.(Math.sign(result.offset-frame[0]));
+      const virtual = result.layout === 'virtual-turns';
+      scroll(root, result.offset - (t.offset ?? clearance(root)));
+      let landed = frameOf(root);
+      for (let i=0;i<7 && valid(t);i++) {
+        await sleep(t,virtual ? 75 : 130); if (!valid(t)) break;
+        hooks.scan(); if (!valid(t)) return false;
+        const current = frameOf(root);
+        if (root!==A.findConversationScroller() || !root.isConnected ||
+            (Math.abs(current[0]-landed[0])>2 && (!virtual || sameFrame(landed.slice(1),current.slice(1))))) {
+          cancel('scroll-changed'); return false;
         }
+        if (getItem(t.key)?.target?.isConnected && (!virtual || sameFrame(landed,current))) return true;
+        landed = current;
       }
       return false;
     }
@@ -97,50 +188,46 @@
         (sign < 0 ? older : newer).test((b.getAttribute('aria-label') || b.textContent || '').trim()));
     }
     async function align(t) {
-      // Smooth only for an already mounted target; long-history recovery moves
-      // instantly so native virtualization never chases an animation target.
-      let stable = 0, lastY = null;
-      for (let n=0;n<10 && valid(t);n++) {
-        hooks.scan(); const item = getItem(t.key);
-        if (!item?.target?.isConnected) return false;
-        const root = A.findScrollParent(item.target), rect = item.target.getBoundingClientRect(), top = A.viewportTop(root), offset = Math.max(20,84-top);
-        const error = rect.top - top - offset;
-        const behavior = n === 0 && t.method === 'direct' && hooks.smooth() ? 'smooth' : 'instant';
-        if (Math.abs(error)>3) {
-          const b=A.scrollBounds(root), raw=A.scrollTop(root)+error;
-          // Do not sit exactly on a lazy-page sentinel while aligning a target
-          // already in this page. A tiny interior margin keeps the first/last
-          // message visible without immediately unloading its page again.
-          const margin=b.max-b.min>20?6:0;
-          scroll(root,Math.max(b.min+margin,Math.min(b.max-margin,raw)),behavior);
-        }
-        const y = measure(root,item.target);
-        stable = lastY !== null && Math.abs(y-lastY)<3 ? stable+1 : 0; lastY=y;
-        if (stable>=3) {
-          const r=item.target.getBoundingClientRect();
-          if (r.bottom>top && r.top<top+viewport(root)) return true;
-        }
-        await sleep(t, behavior==='smooth'?500:120);
-      }
       if (!valid(t)) return false;
-      hooks.scan(); const item=getItem(t.key);
+      hooks.scan(); if (!valid(t)) return false;
+      const item = getItem(t.key);
       if (!item?.target?.isConnected) return false;
-      const root=A.findScrollParent(item.target), r=item.target.getBoundingClientRect(), top=A.viewportTop(root);
+      const anchor = t.anchor?.(item) || item.target;
+      const root = A.findScrollParent(anchor), top = A.viewportTop(root), offset = t.offset ?? clearance(root);
+      const b = A.scrollBounds(root), raw = measure(root, anchor) - offset;
+      const margin = t.offset == null && b.max - b.min > 20 ? 6 : 0;
+      const destination = Math.max(b.min + margin, Math.min(b.max - margin, raw));
+      if (!valid(t) || !await land(t,root,destination) || !valid(t)) return false;
+      const landedAt = A.scrollTop(root);
+      // Give native virtualization a chance to mount/recycle, then validate
+      // read-only. A layout shift is never permission to pull the reader back.
+      await sleep(t,80); if (!valid(t)) return false;
+      hooks.scan(); if (!valid(t)) return false;
+      if (Math.abs(A.scrollTop(root)-landedAt)>2) {
+        cancel('scroll-changed'); return false;
+      }
+      const current=getItem(t.key);
+      if (!current?.target?.isConnected) return false;
+      const visible = t.anchor?.(current) || current.target;
+      if (A.findScrollParent(visible)!==root) return false;
+      t.sectionLocated = visible !== current.target;
+      const r=visible.getBoundingClientRect();
       return r.bottom>top && r.top<top+viewport(root);
     }
-    async function jump(key) {
+    async function jump(key, {anchor, offset} = {}) {
       cancel('superseded');
       if (destroyed || !hooks.enabled()) return {ok:false, reason:'disabled'};
       hooks.scan(); const original=getItem(key);
       if (!original) return {ok:false,reason:'not-observed'};
-      const t={key:original.key,route:hooks.route(),controller:new AbortController(),started:performance.now(),method:original.target?.isConnected?'direct':'scroll',requestId:''};
+      const t={key:original.key,route:hooks.route(),controller:new AbortController(),started:performance.now(),
+        method:original.target?.isConnected?'direct':'scroll',anchor,offset};
       task=t; emit('locating',{method:t.method,steps:0,reason:'',durationMs:0});
       let reason='timeout', previousSign=null, scale=1, lastFingerprint='', progressAt=performance.now(), buttonAt=0, step=0, lastPosition=null;
       try {
         if (!original.target?.isConnected) {
           await nativeSeek(t,original);
           if (!valid(t)) return {ok:false,reason:'cancelled'};
-          hooks.scan();
+          hooks.scan(); if (!valid(t)) return {ok:false,reason:'cancelled'};
           // Fast checkpoint only once; later progress follows actual mounted IDs.
           if (!getItem(t.key)?.target?.isConnected) {
             t.method='scroll';
@@ -149,7 +236,9 @@
               const live=hooks.items().filter(m=>m.target?.isConnected), sign=P.direction(getItem(t.key),live);
               const current=A.scrollTop(root), dest=Math.max(bounds.min,Math.min(bounds.max,p.y-90));
               if (sign && Math.sign(dest-current)===sign && Math.abs(dest-current)>viewport(root)) {
-                hooks.direction?.(sign); scroll(root,dest); await sleep(t,250);
+                const pageBefore=dest===bounds.min || dest===bounds.max ? mountedKeys(live) : null;
+                hooks.direction?.(sign); scroll(root,dest);
+                await waitAfterMove(t,root,250,pageBefore);
               }
             }
           }
@@ -158,11 +247,15 @@
           hooks.scan(); if (!valid(t)) break;
           const target=getItem(t.key);
           if (!target) { reason='not-observed'; break; }
-          if (target.target?.isConnected && await align(t)) {
+          if (target.target?.isConnected) {
+            const aligned = await align(t);
             if (!valid(t)) break;
+            // Never restart alignment for the same mounted target. If a
+            // website replaces/moves it during validation, ask for a new click.
+            if (!aligned) { reason='target-moved'; break; }
             const item=getItem(t.key); task=null;
             emit('success',{method:t.method,steps:step,reason:'',durationMs:Math.round(performance.now()-t.started)});
-            return {ok:true,item};
+            return {ok:true,item,sectionLocated:t.sectionLocated};
           }
           if (!valid(t)) break;
           const all=hooks.items(), live=all.filter(m=>m.target?.isConnected), root=A.findConversationScroller();
@@ -177,6 +270,7 @@
           if (previousSign && sign!==previousSign) scale=Math.max(.15,scale*.5);
           previousSign=sign; hooks.direction?.(sign);
           const dest=P.stepPosition(position,bounds,view,sign,scale), atBoundary=Math.abs(dest-position)<3;
+          const pageBefore=atBoundary || dest===bounds.min || dest===bounds.max ? mountedKeys(live) : null;
           if (atBoundary) {
             const button=loadButton(root,sign);
             if (button && performance.now()-buttonAt>1400) { buttonAt=performance.now(); button.click(); }
@@ -185,11 +279,14 @@
             if (performance.now()-progressAt>1800 && !t.nudgedFor?.has(fingerprint+sign)) {
               t.nudgedFor ||= new Set(); t.nudgedFor.add(fingerprint+sign);
               scroll(root,position-sign*Math.min(60,view*.1));
-              await sleep(t,100); if (!valid(t)) break;
+              if (!await waitAfterMove(t,root,100,pageBefore)) break;
               scroll(root,sign<0?A.scrollBounds(root).min:A.scrollBounds(root).max);
             }
-            await sleep(t,360);
-          } else { scroll(root,dest); await sleep(t,P.LIMITS.poll); }
+            if (!await waitAfterMove(t,root,360,pageBefore)) break;
+          } else {
+            scroll(root,dest);
+            if (!await waitAfterMove(t,root,P.LIMITS.poll,pageBefore)) break;
+          }
           if (!valid(t)) break;
           lastPosition=position; step++; emit('locating',{method:t.method,steps:step});
         }
@@ -200,13 +297,10 @@
         if (!valid(t)) return {ok:false,reason:'cancelled'};
         task=null; emit('failed',{reason:'page-error',steps:step,durationMs:Math.round(performance.now()-t.started)});
         return {ok:false,reason:'page-error'};
-      } finally {
-        // Settle posted requests so no late page helper can revive an old click.
-        if (t.requestId) post({type:'cancel',requestId:t.requestId});
       }
     }
     function reset() { cancel('reset'); points.clear(); previousRoot=null; last={stage:'idle',method:'',steps:0,reason:'',durationMs:0}; }
-    function destroy() { destroyed=true; cancel('destroyed'); window.removeEventListener('message',receive); for (const fn of pending.values()) fn({accepted:false}); pending.clear(); points.clear(); previousRoot=null; }
+    function destroy() { destroyed=true; cancel('destroyed'); window.removeEventListener('message',receive); listeners.forEach(remove=>remove()); for (const fn of pending.values()) fn({accepted:false}); pending.clear(); points.clear(); previousRoot=null; }
     return {jump,cancel,reset,record,destroy,status:()=>({...last}),get busy(){return !!task;}};
   }
   global.GTNextNavigation=Object.freeze({create});

@@ -25,6 +25,14 @@
   ];
   const TURN_SELECTOR = '[data-turn-key], [data-testid^="conversation-turn-"], [data-turn="user"], [data-turn="assistant"], user-query, model-response';
   const MESSAGE_SELECTOR = TURN_SELECTOR + ', [data-message-author-role], [data-content-search-unit-key]';
+  const CHATGPT_SCROLL = '.thread-scroll-container';
+  const CHATGPT_TAIL = 'button[class~="group/scroll-to-bottom"]';
+  const CHATGPT_STOP = 'button[data-testid="stop-button"]';
+  const CHATGPT_TURNS = MESSAGE_SELECTOR + ', [data-chatgpt-search-unit-key]';
+  const CHATGPT_STREAMING = '[data-is-streaming="true"]';
+  const CHATGPT_BUSY = '[role="status"][aria-busy="true"], [data-response-body][aria-busy="true"]';
+  const CHATGPT_REPLY = '[data-response-body], [data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":assistant"]';
+  const CHATGPT_PROMPT = ROLE_MARKERS.filter(rule => rule.role === 'user').map(rule => rule.selector).join(',');
   const GEMINI_HISTORY = 'infinite-scroller[data-test-id="chat-history-container"], infinite-scroller.chat-history, [data-test-id="chat-history-container"].chat-history';
   const EXCLUDED = 'nav, aside, [role="navigation"], [role="dialog"], [inert], form, [contenteditable="true"], #' + C.HOST_ID;
   let cache = new WeakMap();
@@ -352,10 +360,41 @@
     const first = query(main || document, TURN_SELECTOR)[0];
     return findScrollParent(first || main);
   }
+  function chatGPTRefreshView(indexedTarget) {
+    const indexedRoot = indexedTarget?.closest(CHATGPT_SCROLL);
+    const root = indexedRoot && rendered(indexedRoot) ? indexedRoot : query(document, CHATGPT_SCROLL).find(rendered);
+    if (!root || !root.clientHeight) return null;
+
+    // ChatGPT can mount its thread and task status before it exposes any indexable message.
+    const main = root.closest('main, [role="main"]') || root;
+    const control = root.querySelector(CHATGPT_TAIL) || main.querySelector(CHATGPT_TAIL);
+    const composer = main.querySelector('form:has(#prompt-textarea), form:has(' + CHATGPT_STOP + ')');
+    const stop = composer?.querySelector(CHATGPT_STOP) || main.querySelector(CHATGPT_STOP);
+    const generating = !!stop && stop.checkVisibility({visibilityProperty: true}) &&
+      !stop.closest('[hidden], [aria-hidden="true"], [inert]');
+    const last = query(root, CHATGPT_TURNS).findLast(rendered);
+    const turn = last?.closest(TURN_SELECTOR) || last;
+    const hasHeight = node => rendered(node) && node.getBoundingClientRect().height > 2;
+    const belongsToTail = node => !turn || turn.contains(node) ||
+      Boolean(turn.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const streaming = query(root, CHATGPT_STREAMING).findLast(node => belongsToTail(node) && rendered(node));
+    const busy = query(root, CHATGPT_BUSY).findLast(node => belongsToTail(node) && hasHeight(node));
+    if (!turn && !generating && !streaming && !busy) return null;
+
+    const pending = generating || !!streaming || !!busy;
+    const status = busy || (pending && query(root, '[role="status"]').findLast(node => belongsToTail(node) && hasHeight(node)));
+    const replyNodes = turn ? query(turn, CHATGPT_REPLY) : [];
+    if (turn?.matches(CHATGPT_REPLY)) replyNodes.unshift(turn);
+    const reply = replyNodes.findLast(hasHeight);
+    const prompt = !status && !reply && query(root, CHATGPT_PROMPT).findLast(hasHeight);
+    return {root, control, composer, turn, key: turn?.getAttribute('data-turn-key') || turn?.getAttribute('data-message-id'),
+      anchor: status || reply || prompt || turn || streaming,
+      pending, awaitingReply: replyNodes.length > 0 && !reply, streaming: !!streaming};
+  }
   function scrollBounds(element) {
     const maximum = Math.max(0, element.scrollHeight - element.clientHeight);
     const reverse = !isDocumentScroller(element) && getComputedStyle(element).flexDirection === 'column-reverse';
     return reverse ? {min: -maximum, max: 0} : {min: 0, max: maximum};
   }
-  root.GTNextAdapter = Object.freeze({collect, validateSelector, cleanText, invalidateTextCache, outlineNodes, toMarkdown, findScrollParent, isDocumentScroller, scrollTop, viewportTop, ROLE_MARKERS, GEMINI_MARKERS, TURN_SELECTOR, MESSAGE_SELECTOR, conversationScope:chooseScope, platform, findConversationScroller, scrollBounds, messageIds});
+  root.GTNextAdapter = Object.freeze({collect, validateSelector, cleanText, invalidateTextCache, outlineNodes, toMarkdown, findScrollParent, isDocumentScroller, scrollTop, viewportTop, ROLE_MARKERS, GEMINI_MARKERS, TURN_SELECTOR, MESSAGE_SELECTOR, conversationScope:chooseScope, platform, findConversationScroller, scrollBounds, chatGPTRefreshView, messageIds});
 })(globalThis);

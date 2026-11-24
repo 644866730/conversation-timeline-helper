@@ -67,7 +67,7 @@ FIXTURE = r'''(() => {
   };
   f.hidden=function(){const copy=pair(99);copy.hidden=true;f.root.append(copy);};
   f.openPreview=function(restoreFocus=true){
-    const dialog=make('dialog'),close=make('button','关闭图片预览');close.id='close-gemini-preview';
+    const dialog=make('dialog'),close=make('button','关闭图片预览');dialog.dataset.testid='image-viewer';close.id='close-gemini-preview';
     const finish=()=>{dialog.close();dialog.remove();f.preview=null;if(restoreFocus)setTimeout(()=>document.querySelector('#old-attachment').focus(),40);};
     close.addEventListener('click',finish);dialog.addEventListener('cancel',event=>{event.preventDefault();finish();});
     dialog.append(make('p','本地 Gemini 图片预览模拟'),close);document.body.append(dialog);f.preview=dialog;dialog.showModal();

@@ -61,10 +61,11 @@
       $('total-count').textContent = (h.indexed ?? status.loaded ?? 0).toLocaleString(I.resolve(settings.language || 'auto'));
       $('role-count').textContent = t('{users} 条提问 · {assistants} 条回复', {users:status.users || 0, assistants:status.assistants || 0});
       $('mounted-count').textContent = t('仅当前对话 · 本地处理');
-      $('coverage').textContent = t(status.enabled ? '随页更新' : '已关闭'); $('coverage').dataset.state = status.enabled ? 'ready' : '';
+      $('coverage').textContent = t(!status.enabled ? '已关闭' : h.mode === 'active-branch' ? '已索引当前分支' : '随页更新');
+      $('coverage').dataset.state = status.enabled ? 'ready' : '';
       $('status-detail').textContent = t(status.enabled ? '搜索已加载内容，点击旧节点按需定位。' : '打开右上角开关，恢复对话导航。');
       // Diagnostic field names are stable machine-readable keys, not translated values.
-      $('diagnostics').textContent = JSON.stringify({...status.diagnostics, history:h, navigation:status.navigation}, null, 2);
+      $('diagnostics').textContent = JSON.stringify({...status.diagnostics, history:h, navigation:status.navigation, refresh:status.refresh}, null, 2);
       for (const id of ['open-directory', 'rescan', 'rescan-main', 'reset-index']) $(id).disabled = !status.enabled;
     } else {
       $('status-dot').classList.remove('connected'); $('status-title').textContent = t('等待连接对话页面'); $('total-count').textContent = '—';
@@ -114,7 +115,7 @@
       setTimeout(() => void updateStatus(), 180);
     } catch { saveState = '更改自动保存'; populate(); notify('保存失败，请重开设置面板，或检查扩展存储空间。', true); }
   }
-  for (const key of ['enabled', 'showPreview', 'smoothScroll', 'keyboard']) $(key).addEventListener('change', event => void save(key, event.target.checked));
+  for (const key of ['enabled', 'showPreview', 'keyboard']) $(key).addEventListener('change', event => void save(key, event.target.checked));
   for (const key of ['theme', 'side', 'language']) $(key).addEventListener('change', event => void save(key, event.target.value));
   for (const key of ['customUserSelector', 'customAssistantSelector']) $(key).addEventListener('input', () => dirtySelectors.add(key));
   $('includeAssistant').addEventListener('change', event => void save('includeAssistant', event.target.value === 'true'));

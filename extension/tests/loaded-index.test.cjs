@@ -23,3 +23,17 @@ test('ordinals and role ordinals follow recomputed chronological order',()=>{con
 test('route reset removes all previously seen messages',()=>{const x=I.create();x.collect(range(0,9));x.reset();assert.deepEqual(keys(x.collect(range(50,51))),['m50','m51']);});
 test('legacy full-history preferences cannot re-enable removed behavior',()=>{const s=C.settingsFromStorage({'gtn:setting:autoLoadHistory':true,'gtn:setting:scrollFallback':true});assert.ok(!('autoLoadHistory'in s));assert.ok(!('scrollFallback'in s));});
 test('memory budget retains all nodes but truncates overflow bodies explicitly',()=>{const x=I.create();const o=x.collect(Array.from({length:350},(_,i)=>m(i,{text:'a'.repeat(120000)})));assert.equal(o.length,350);assert.ok(o.some(m=>m.truncated));assert.ok(x.diagnostics().textTruncated>0);assert.ok(o.reduce((sum,m)=>sum+m.text.length,0)<33*1024*1024);});
+
+test('the current branch merges mounted text and alternate IDs without moving chronological slots', () => {
+  const thread = I.prepareThread(['a', 'b', 'c'].map(id => ({
+    role: 'user', ids: [id, 'local-' + id], text: 'prompt ' + id, turnKey: 'turn-' + id
+  })));
+  const live = m(1, {role:'user', key:'message:local-b:user', messageIds:['local-b'], aliases:[], text:'visible prompt'});
+  const replaced = m(3, {role:'user', key:'message:old:user', messageIds:['old'], target:null});
+  const extra = m(5, {role:'user', key:'message:new:user', messageIds:['new']});
+  const result = I.mergeThread(thread, [replaced, live, extra]);
+  assert.deepEqual(keys(result), ['message:a:user', 'message:b:user', 'message:new:user', 'message:c:user']);
+  assert.equal(result[1].target, live.target);
+  assert.equal(result[1].text, 'visible prompt');
+  assert.ok(result[1].aliases.includes(live.key));
+});

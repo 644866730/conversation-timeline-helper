@@ -62,6 +62,8 @@ class Harness:
         self.page = self.new_page('content')
         self.page.set_content(html('demo/gemini.html' if platform == 'gemini' else 'demo/index.html'))
         self.page.add_script_tag(content=STORAGE_MOCK)
+        # Exercise translations for both prompts/replies independently of the prompt-only default.
+        self.page.evaluate("chrome.storage.local.set({'gtn:setting:includeAssistant':true})")
         if initial:
             self.page.evaluate('(data)=>chrome.storage.local.set(data)', initial)
         self.page.add_style_tag(content=read('demo/gemini.css' if platform == 'gemini' else 'demo/demo.css'))

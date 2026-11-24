@@ -4,20 +4,25 @@
   const C = globalThis.GTNextCore, A = globalThis.GTNextAdapter, I = globalThis.GTNextI18n;
   if (!C || !A || !I || !globalThis.chrome?.storage?.local || window.top !== window) return;
   globalThis.__GTNextInstance?.destroy();
+  const refreshPosition = globalThis.GTNextRefreshPosition;
+  const refreshScope = refreshPosition && C.scopeFromURL(refreshPosition.initialURL);
+  function sameRefreshConversation(url) {
+    return !!refreshScope?.persistent && C.scopeFromURL(url).key === refreshScope.key;
+  }
   let uiLanguage = I.resolve('auto'), toastMessage = null;
   const t = (key, values = {}) => I.t(key, values, uiLanguage);
 
   const paths = {
-    timeline: 'M6 3v18M6 6h12M6 12h8M6 18h12M4 6h4M4 12h4M4 18h4',
-    list: 'M8 6h12M8 12h12M8 18h12M3 6h.01M3 12h.01M3 18h.01',
-    up: 'm6 15 6-6 6 6', down: 'm6 9 6 6 6-6',
-    close: 'm6 6 12 12M6 18 18 6', search: 'M21 21l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0',
-    star: 'm12 3 2.78 5.63L21 9.54l-4.5 4.39 1.06 6.2L12 17.2l-5.56 2.93 1.06-6.2L3 9.54l6.22-.91Z',
-    refresh: 'M20 7v5h-5M4 17v-5h5M6.2 6.2a8 8 0 0 1 13 2.2M4.8 15.6a8 8 0 0 0 13 2.2',
-    first: 'M5 4h14M6 15l6-6 6 6M12 9v11', last: 'M5 20h14M6 9l6 6 6-6M12 15V4',
-    info: 'M12 11v6M12 7h.01M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0',
-    back: 'M9 5 4 10l5 5M4 10h10a6 6 0 0 1 0 12',
-    download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'
+    timeline: 'M7 12V8a4 4 0 0 1 4-4h6l3-1-.9 2.7A4.5 4.5 0 0 1 16 13H8m9 0v3a4 4 0 0 1-4 4H7l-3 1 .9-2.7A4.5 4.5 0 0 1 8 11h2',
+    list: 'M9 6h11M9 12h11M9 18h11M4 6h.2M4 12h.2M4 18h.2',
+    up: 'm5.5 15 6.5-6 6.5 6', down: 'm5.5 9 6.5 6 6.5-6',
+    close: 'm6 6 12 12M18 6 6 18', search: 'm16 16 4.5 4.5M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0Z',
+    star: 'm12 3 2.8 5.6 6.2.9-4.5 4.4 1 6.1-5.5-2.9L6.5 20l1-6.1L3 9.5l6.2-.9Z',
+    refresh: 'M20.5 5v5h-5M3.5 19v-5h5M4.5 9a8 8 0 0 1 13.6-3.2l2.4 2.7m-17 7 2.4 2.7A8 8 0 0 0 19.5 15',
+    first: 'M4 4h16m-8 16V9m-5 5 5-5 5 5', last: 'M4 20h16m-8-16v11m-5-5 5 5 5-5',
+    info: 'M12 11v5.5M12 7.5h.1M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+    back: 'm8 4-5 5 5 5M3 9h12a5 5 0 0 1 0 10h-4',
+    download: 'M12 3v11m-4.5-4.5L12 14l4.5-4.5M4 15.5V20h16v-4.5'
   };
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -37,7 +42,7 @@
     if (name) node.append(icon(name));
     return node;
   }
-  const host = el('div'); host.id = C.HOST_ID;
+  const host = el('div'); host.id = C.HOST_ID; host.dataset.version = C.VERSION;
   // Remove only our previous host after extension reload; never change ChatGPT's message nodes.
   document.getElementById(C.HOST_ID)?.remove();
   const shadow = host.attachShadow({mode: 'open'});
@@ -128,33 +133,63 @@
   let timelineLayout = {height: 0, y: [], ratios: [], normalized: [], diameters: []};
   let activity = 0, navigationKey = '', navigationName = '', navigationRestore = null, navigationSection = null, scrollDirection = 'newer', lastScrollPosition = null, lastScrollRoot = null;
   let previewGuard = null;
-  const loadedIndex = globalThis.GTNextLoadedIndex.create();
+  const Index = globalThis.GTNextLoadedIndex, loadedIndex = Index.create();
+  const THREAD_BUS = 'gtn-chat-thread-v1';
+  let thread = [], threadRevision = 0, threadSignature = '', threadRequest, threadTimer = 0, threadReadAfter = 0;
   const navigator = globalThis.GTNextNavigation.create({
     items: () => items, scan: scanNow, route: () => C.routeFromURL(location.href),
     platform: sitePlatform,
     enabled: () => settings.enabled && !destroyed && !previewGuard?.blocked,
-    smooth: () => settings.smoothScroll && !reducedMotion.matches,
+    motion: () => sitePlatform() === 'chatgpt' && !reducedMotion.matches,
     direction: sign => { scrollDirection = sign < 0 ? 'older' : 'newer'; },
     progress: updateNavigationStatus
   });
 
   const ephemeralStars = new Set(), busyStars = new Set(), listeners = [];
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)'), darkPreference = window.matchMedia('(prefers-color-scheme: dark)');
+  const darkPreference = window.matchMedia('(prefers-color-scheme: dark)');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const rowMap = new Map(), markerNodes = [];
+  let paintedMarker, paintedRow;
   function on(target, type, callback, options) {
     target.addEventListener(type, callback, options);
     listeners.push(() => target.removeEventListener(type, callback, options));
   }
   function toast(message, values = {}) {
     toastMessage = {message,values,messageKey:message === '已定位到{name}' ? navigationKey : ''};
+    toastBox.classList.toggle('toast-node',!!toastMessage.messageKey);
+    toastBox.style.removeProperty('left'); toastBox.style.removeProperty('top');
     toastBox.textContent = t(message,values); toastBox.hidden = false;
+    updateToastPosition();
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastBox.hidden = true; }, 3000);
   }
+  function updateToastPosition() {
+    if (toastBox.hidden || !toastMessage?.messageKey) return;
+    const node = markerNodes.find(marker => marker?.dataset.key === toastMessage.messageKey);
+    if (!settings.enabled || !node?.isConnected || widget.hidden) { toastBox.hidden = true; return; }
+    const rect = node.getBoundingClientRect(), pad = 8, gap = 12;
+    const width = toastBox.offsetWidth, height = toastBox.offsetHeight;
+    // Prefer the target dot's left side; left docking uses the available inward side.
+    const left = rect.left - gap - width >= pad ? rect.left - gap - width : rect.right + gap;
+    toastBox.style.left = C.clamp(Math.round(left),pad,Math.max(pad,innerWidth-width-pad)) + 'px';
+    toastBox.style.top = C.clamp(Math.round(rect.top+rect.height/2-height/2),pad,Math.max(pad,innerHeight-height-pad)) + 'px';
+  }
+  function cancelManualNavigation() {
+    refreshPosition?.cancel('manual-input');
+    cancelNavigation('user');
+  }
+  function cancelNavigation(reason) {
+    activity++; navigator.cancel(reason);
+    if (toastMessage?.messageKey) toastBox.hidden = true;
+    navigationNotice.hidden = true;
+  }
   function starred(item) { return scope.persistent ? [item.key, ...(item.aliases || [])].some(k => !!data[C.starKey(scope, k)]) : ephemeralStars.has(item.key); }
-  function historySummary() { return t('已加载过 {count} 条 · 网页当前挂载 {mounted} 条',{count:items.length,mounted:items.filter(m=>m.target?.isConnected).length}); }
+  function historySummary() {
+    return t(thread.length ? '已索引 {count} 条 · 网页当前挂载 {mounted} 条' : '已加载过 {count} 条 · 网页当前挂载 {mounted} 条',
+      {count:items.length,mounted:items.filter(m=>m.target?.isConnected).length});
+  }
   function updateHistoryLine() {
     historyLabel.textContent = t('已加载 {count} 条消息 · 仅当前对话',{count:items.length}); historyLine.dataset.state = 'ready';
-    footnote.textContent = t('不自动补全历史 · 点击旧节点，自动换页定位');
+    footnote.textContent = t(thread.length ? '已索引当前分支 · 点击节点定位' : '仅已加载消息 · 点击节点才自动翻页定位');
   }
   function updateNavigationStatus(status) {
     returnButton.disabled = !returnHistory.length || status.stage === 'locating';
@@ -167,6 +202,7 @@
     navigationName = item ? describe(item) : navigationName;
     navigationLabel.textContent = status.stage === 'failed' ? t('网页暂未恢复目标消息，请重试。') :
       t('正在定位{name}…{paging}',{name:navigationName,paging:status.method === 'direct' ? '' : t(' 自动换页中')});
+    if (status.stage === 'cancelled') requestPositionUpdate();
   }
   function applyLanguage() {
     uiLanguage = I.resolve(settings.language);
@@ -186,6 +222,7 @@
     if (toastMessage && !toastBox.hidden) {
       const target = toastMessage.messageKey && findItem(toastMessage.messageKey);
       toastBox.textContent=t(toastMessage.message,target ? {...toastMessage.values,name:describe(target)} : toastMessage.values);
+      updateToastPosition();
     }
     updateNavigationStatus(navigator.status()); updateVisibility(); updateHistoryLine();
     renderSignature=''; railSignature='';
@@ -205,6 +242,7 @@
       else theme = darkPreference.matches ? 'dark' : 'light';
     }
     host.dataset.theme = theme; host.dataset.side = settings.side;
+    updateToastPosition();
     // Keep the launcher and rail below native top actions; bottom remains 40px.
   }
   function updateVisibility() {
@@ -216,6 +254,7 @@
     if (!settings.enabled || !settings.showPreview) hidePreview();
   }
   function openPanel(open, focusSearch = false) {
+    if (open) refreshPosition?.cancel('directory-opened');
     if (previewGuard?.check()) return;
     panelOpen = open; updateVisibility();
     if (open) { panel.classList.add('is-entering'); render(); if (focusSearch) search.focus({preventScroll: true}); }
@@ -259,6 +298,7 @@
     } finally { busyStars.delete(key); }
   }
   function resetRoute(newRoute) {
+    if (refreshPosition && !sameRefreshConversation(location.href)) refreshPosition.cancel('conversation-changed');
     // URL can change BEFORE React commits the next conversation. Ignore unchanged old nodes.
     // Gemini assigns the first conversation URL after the first prompt is mounted.
     // That same prompt must survive the temporary -> stable route promotion.
@@ -266,7 +306,7 @@
       /^\/(?:u\/\d+\/)?(?:app|gem\/[^/]+)$/.test(route) && newRoute.startsWith(route + '/') &&
       !newRoute.slice(route.length + 1).includes('/');
     blocked = promoted ? new Map() : new Map(items.filter(item => item.target).map(item => [item.target, item.domSignature || item.signature]));
-    activity++; navigator.reset(); previewGuard?.reset(); navigationNotice.hidden = true; navigationKey = ''; loadedIndex.reset();
+    activity++; navigator.reset(); previewGuard?.reset(); navigationNotice.hidden = true; navigationKey = ''; toastBox.hidden = true; loadedIndex.reset(); resetThread();
     returnHistory.length = 0; navigationRestore = null; navigationSection = null; returnButton.disabled = true;
     expandedOutlines.clear(); nearbyKey = '';
     route = newRoute; scope = C.scopeFromURL(location.href);
@@ -280,6 +320,38 @@
     const newRoute = C.routeFromURL(location.href);
     if (newRoute !== route) { resetRoute(newRoute); scheduleScan(80); return true; }
     return false;
+  }
+  function resetThread() {
+    clearTimeout(threadTimer);
+    threadTimer = 0; threadReadAfter = 0; threadRevision = 0; threadSignature = '';
+    thread = []; threadRequest = null;
+  }
+  function queueThreadRead() {
+    if (threadTimer || sitePlatform() !== 'chatgpt' || !/(?:^|\/)c\/[^/?]+$/.test(route)) return;
+    threadTimer = setTimeout(() => {
+      threadTimer = 0;
+      if (destroyed || !settings.enabled || document.hidden || route !== C.routeFromURL(location.href)) return;
+      const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+      const deadline = Date.now() + 2400;
+      threadRequest = {id, route, deadline};
+      threadReadAfter = performance.now() + 900;
+      window.postMessage({bus:THREAD_BUS, type:'read', ...threadRequest, revision:threadRevision}, location.origin);
+    }, Math.max(0, threadReadAfter - performance.now()));
+  }
+  function receiveThread(event) {
+    if (event.source !== window || event.origin !== location.origin || !threadRequest || !settings.enabled || destroyed) return;
+    const m = event.data;
+    if (m?.bus !== THREAD_BUS || m.type !== 'snapshot' || m.id !== threadRequest.id || m.route !== threadRequest.route ||
+        route !== C.routeFromURL(location.href) || m.route !== route || Date.now() > threadRequest.deadline ||
+        !Number.isSafeInteger(m.revision) || m.revision <= 0) return;
+    threadRequest = null;
+    const indexed = Index.prepareThread(m.messages);
+    if (!indexed.length) return;
+    threadRevision = m.revision;
+    const signature = indexed.map(item => [item.signature, item.truncated, ...item.aliases, ...item.navigationKeys].join('|')).join('\n');
+    if (signature === threadSignature) return;
+    thread = indexed; threadSignature = signature;
+    scheduleScan(0);
   }
   function scheduleScan(delay = 260) {
     if (destroyed || scanTimer || !settings.enabled || document.hidden) return;
@@ -295,20 +367,23 @@
       const result = A.collect(settings);
       const domItems = result.items.filter(item => blocked.get(item.target) !== item.signature);
       observeScrollDirection();
-      items = loadedIndex.collect(domItems, {direction: scrollDirection});
+      const observed = loadedIndex.collect(domItems, {direction: scrollDirection});
+      items = thread.length ? Index.mergeThread(thread, observed) : observed;
       navigator.record(items);
 
       // Reassign ordinals if the route was briefly displaying a mix of old and new nodes.
       const counts = {user: 0, assistant: 0};
       items.forEach((item, i) => { item.ordinal = i + 1; item.roleOrdinal = ++counts[item.role]; });
       diagnostics = {...result.diagnostics, users: counts.user, assistants: counts.assistant, domMessages: domItems.length,
-        indexMode: 'loaded-only', remembered: items.length, ...loadedIndex.diagnostics()};
+        indexMode: thread.length ? 'active-branch' : 'loaded-only', remembered: items.length, ...loadedIndex.diagnostics(),
+        textTruncated: items.reduce((sum, item) => sum + Number(!!item.truncated), 0)};
       if (blocked.size && items.length) {
         const stillBlocked = result.items.filter(item => blocked.get(item.target) === item.signature);
         if (!stillBlocked.length) blocked.clear();
       }
       render(); updateGeometry(); updateActive(); updateTheme();
       if (!host.isConnected) (document.body || document.documentElement).append(host);
+      queueThreadRead();
     } catch (error) {
       diagnostics.errors = [t('页面识别失败：{error}',{error:String(error?.name || 'Error')})];
       // Never log conversation data or full exception objects.
@@ -427,10 +502,12 @@
     scrollRoot = first ? A.findScrollParent(first.target) : A.findConversationScroller();
     const y = A.scrollTop(scrollRoot), top = A.viewportTop(scrollRoot);
     positions = railItems.map(item => item.target?.isConnected ? item.target.getBoundingClientRect().top - top + y : NaN);
-    timelineLayout = C.timelineGeometry(railItems, widget.clientHeight || Math.max(0, innerHeight - 164));
-    // One viewport, forever. Message count never changes canvas height.
-    markers.style.height = '100%';
-    renderMarkerWindow();
+    const height = widget.clientHeight || Math.max(0, innerHeight - 164);
+    if (height !== timelineLayout.height || markerNodes.length !== railItems.length) {
+      timelineLayout = C.timelineGeometry(railItems, height);
+      renderMarkerWindow();
+    }
+    updateToastPosition();
     previewGuard?.remember();
   }
   function renderMarkerWindow() {
@@ -443,10 +520,8 @@
         markers.append(node); markerNodes[index] = node;
       }
       node.classList.toggle('starred', starred(item)); node.classList.toggle('is-starred', starred(item));
-      node.classList.toggle('active', item.key === activeKey); node.classList.toggle('is-active', item.key === activeKey);
       node.setAttribute('aria-pressed', String(starred(item)));
-      if (item.key === activeKey) node.setAttribute('aria-current', 'true'); else node.removeAttribute('aria-current');
-      node.tabIndex = item.key === activeKey || (!activeKey && index === 0) ? 0 : -1;
+      if (!node.hasAttribute('tabindex')) node.tabIndex = -1;
       node.style.setProperty('--n', String(timelineLayout.normalized[index] || 0));
       node.style.setProperty('--marker-diameter', timelineLayout.diameters[index] + 'px');
       node.style.top = timelineLayout.y[index] + 'px';
@@ -462,23 +537,36 @@
   function paintActive() {
     const active = railItems.findIndex(item => item.key === activeKey);
     readingPosition.textContent = active < 0 ? t('当前已加载内容') : t('第 {current} / {total} 条 · 已加载',{current:active+1,total:railItems.length});
-    for (const [key, row] of rowMap) {
-      const active = key === activeKey; row.row.classList.toggle('is-active', active);
-      if (active) row.go.setAttribute('aria-current', 'true'); else row.go.removeAttribute('aria-current');
+    const row = rowMap.get(activeKey), marker = markerNodes[active] || markerNodes[0];
+    if (paintedRow && paintedRow !== row) {
+      paintedRow.row.classList.remove('is-active'); paintedRow.go.removeAttribute('aria-current');
     }
-    groups.forEach((group, i) => {
-      const active = group.some(item => item.key === activeKey);
-      markerNodes[i]?.classList.toggle('is-active', active); markerNodes[i]?.classList.toggle('active', active);
-      if (markerNodes[i]) markerNodes[i].tabIndex = active || (!activeKey && i === 0) ? 0 : -1;
-      if (active) markerNodes[i]?.setAttribute('aria-current', 'true'); else markerNodes[i]?.removeAttribute('aria-current');
-    });
+    if (row) { row.row.classList.add('is-active'); row.go.setAttribute('aria-current', 'true'); }
+    if (paintedMarker && paintedMarker !== marker) {
+      paintedMarker.classList.remove('is-active', 'active');
+      paintedMarker.removeAttribute('aria-current');
+      paintedMarker.tabIndex = -1;
+    }
+    if (marker) {
+      marker.classList.toggle('is-active', active >= 0);
+      marker.classList.toggle('active', active >= 0);
+      if (active >= 0) marker.setAttribute('aria-current', 'true'); else marker.removeAttribute('aria-current');
+      marker.tabIndex = 0;
+    }
+    paintedRow = row; paintedMarker = marker;
   }
   function updateActive() {
-    if (previewGuard?.blocked) return;
+    if (previewGuard?.blocked || navigator.busy) return;
     if (!railItems.length || !scrollRoot) return;
     const anchor = referenceY();
     let current;
-    if (railItems.some(item => !item.target?.isConnected)) {
+    const bounds = A.scrollBounds(scrollRoot);
+    const finishedRefresh = refreshPosition?.status().stage === 'done';
+    if ((bounds.max - bounds.min > 4 || finishedRefresh) && Math.abs(A.scrollTop(scrollRoot) - bounds.max) <= 2 &&
+        (!thread.length || railItems.at(-1).target?.isConnected)) {
+      // At the true end, highlight the newest node allowed by the selected range.
+      current = railItems.at(-1);
+    } else if (railItems.some(item => !item.target?.isConnected)) {
       const viewportAnchor = A.viewportTop(scrollRoot) + anchor - A.scrollTop(scrollRoot);
       const live = items.filter(item => item.target?.isConnected);
       const candidate = live.filter(item => item.target.getBoundingClientRect().top <= viewportAnchor).at(-1) || live[0];
@@ -492,16 +580,23 @@
     }
   }
   function scrollListTo(key, force) {
-    const row = rowMap.get(key)?.row;
-    if (!row) return;
-    const rect = row.getBoundingClientRect(), parent = list.getBoundingClientRect();
+    revealInList(rowMap.get(key)?.row, force);
+  }
+  function revealInList(node, force = false) {
+    if (!node) return;
+    const rect = node.getBoundingClientRect(), parent = list.getBoundingClientRect();
     if (force || rect.top < parent.top + 8 || rect.bottom > parent.bottom - 8) {
       list.scrollTop += rect.top - parent.top - list.clientHeight * .32;
     }
   }
   function requestPositionUpdate() {
     if (frame || destroyed || !settings.enabled) return;
-    frame = requestAnimationFrame(() => { frame = 0; updateGeometry(); updateActive(); });
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (previewGuard?.blocked) return;
+      if (!scrollRoot?.isConnected) updateGeometry();
+      updateActive(); updateToastPosition();
+    });
   }
   function findItem(key) { return items.find(item => item.key === key) || items.find(item => item.aliases?.includes(key)); }
   function readingPoint() {
@@ -511,35 +606,25 @@
     return current ? {key: current.key, offset: current.target.getBoundingClientRect().top - A.viewportTop(root), route} : null;
   }
   async function jump(key, restore = null, section = null) {
+    refreshPosition?.cancel('explicit-navigation');
     if (previewGuard?.check()) return;
     if (checkRoute()) { toast('会话正在切换，请稍后重新选择。'); return; }
     const item = findItem(key); if (!item) return;
     const origin = restore ? null : readingPoint();
     const epoch = ++activity, routeAtStart = route;
     navigationKey = item.key; navigationName = describe(item); navigationRestore = restore; navigationSection = section;
+    if (toastMessage?.messageKey) toastBox.hidden = true;
     hidePreview(); cancelAnimationFrame(ringFrame); focusRing.hidden = true;
-    const result = await navigator.jump(item.key);
-    if (!result.ok || destroyed || epoch !== activity || route !== routeAtStart) return;
-    let sectionLocated = false;
-    if (section) {
-      const nodes = A.outlineNodes(result.item.content || result.item.target);
-      const same = node => C.excerpt(node.textContent,160) === section.text;
-      const target = nodes[section.index] && same(nodes[section.index]) ? nodes[section.index] : nodes.find(same);
-      if (target?.isConnected) {
-        const root = A.findScrollParent(target), bounds = A.scrollBounds(root), offset = Math.max(20,84 - A.viewportTop(root));
-        const top = C.clamp(A.scrollTop(root) + target.getBoundingClientRect().top - A.viewportTop(root) - offset,bounds.min,bounds.max);
-        if (A.isDocumentScroller(root)) window.scrollTo({top,behavior:'instant'}); else root.scrollTo({top,behavior:'instant'});
-        sectionLocated = true;
-      }
-    }
+    const result = await navigator.jump(item.key, {
+      offset: restore?.offset,
+      anchor: section ? current => {
+        const nodes = A.outlineNodes(current.content || current.target);
+        const matches = node => C.excerpt(node.textContent,160) === section.text;
+        return nodes[section.index] && matches(nodes[section.index]) ? nodes[section.index] : nodes.find(matches);
+      } : undefined
+    });
+    if (!result.ok || destroyed || epoch !== activity || route !== routeAtStart || C.routeFromURL(location.href) !== routeAtStart) return;
     if (restore) {
-      const target = result.item.target;
-      if (target?.isConnected) {
-        const root = A.findScrollParent(target), bounds = A.scrollBounds(root);
-        const top = C.clamp(A.scrollTop(root) + target.getBoundingClientRect().top - A.viewportTop(root) - restore.offset, bounds.min, bounds.max);
-        if (A.isDocumentScroller(root)) window.scrollTo({top, behavior: 'instant'});
-        else root.scrollTo({top, behavior: 'instant'});
-      }
       if (returnHistory.at(-1) === restore) returnHistory.pop();
     } else if (origin && (section || origin.key !== item.key || Math.abs(origin.offset - 84) > 12)) {
       returnHistory.push(origin); if (returnHistory.length > 20) returnHistory.shift();
@@ -548,7 +633,7 @@
     // Only a real, revalidated message in the native chat is a successful jump.
     activeKey = result.item.key; paintActive(); scrollListTo(activeKey, false);
     if (restore) toast('已返回刚才的阅读位置');
-    else if (section) toast(sectionLocated ? '已定位章节：{title}' : '章节已变化，已定位到所在回复。',{title:C.excerpt(section.text,50)});
+    else if (section) toast(result.sectionLocated ? '已定位章节：{title}' : '章节已变化，已定位到所在回复。',{title:C.excerpt(section.text,50)});
     else toast('已定位到{name}',{name:describe(result.item)});
 
   }
@@ -653,7 +738,7 @@
     if (widget.contains(event.target) && event.detail > 0) node = markerForEvent(event) || node;
     if (!node) return;
     const action = node.dataset.action;
-    if (action === 'cancel-jump') { navigator.cancel('user'); navigationNotice.hidden = true; return; }
+    if (action === 'cancel-jump') { cancelManualNavigation(); return; }
     if (action === 'retry-jump') { void jump(navigationKey, navigationRestore, navigationSection); return; }
 
     if (action === 'marker' && Date.now() < suppressedClickUntil) { event.preventDefault(); return; }
@@ -685,7 +770,7 @@
       case 'nearby-previous': pageNearby(-1); break;
       case 'nearby-next': pageNearby(1); break;
       case 'nearby-exit': nearbyKey = ''; filterChanged(); break;
-      case 'clear-search': search.value = ''; query = ''; clearSearch.hidden = true; filterChanged(); search.focus(); break;
+      case 'clear-search': search.value = ''; query = ''; clearSearch.hidden = true; filterChanged(); search.focus({preventScroll:true}); break;
       case 'filter-stars': nearbyKey = ''; starredOnly = !starredOnly; filterChanged(); break;
       case 'info': diagnosticsBox.hidden = !diagnosticsBox.hidden; infoButton.setAttribute('aria-expanded', String(!diagnosticsBox.hidden)); break;
     }
@@ -716,7 +801,7 @@
     }, 550);
   });
   on(window, 'pointerup', cancelPress, true); on(window, 'pointercancel', cancelPress, true);
-  on(window, 'blur', () => { cancelPress(); hidePreview(); });
+  on(window, 'blur', () => { cancelNavigation('blur'); cancelPress(); hidePreview(); });
   on(window, 'pointermove', event => {
     if (pressOrigin && Math.hypot(event.clientX - pressOrigin.x, event.clientY - pressOrigin.y) > 6) cancelPress();
   }, {passive: true});
@@ -725,7 +810,7 @@
   }, {passive: true});
   on(widget, 'wheel', event => {
     if (!scrollRoot || previewGuard?.check()) return;
-    event.preventDefault(); navigator.cancel('user'); cancelPress(); hidePreview(); activity++;
+    event.preventDefault(); cancelManualNavigation(); cancelPress(); hidePreview();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? (A.isDocumentScroller(scrollRoot) ? innerHeight : scrollRoot.clientHeight) : 1;
     const destination = A.scrollTop(scrollRoot) + event.deltaY * unit;
     if (A.isDocumentScroller(scrollRoot)) window.scrollTo({top: destination, behavior: 'instant'});
@@ -744,18 +829,20 @@
     if (settings.keyboard && !event.isComposing && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyT') { event.preventDefault(); openPanel(!panelOpen); }
     else if (settings.keyboard && !event.isComposing && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && event.code === 'KeyF') { event.preventDefault(); openPanel(true, true); }
     else if (settings.keyboard && !event.isComposing && event.altKey && event.shiftKey && !event.ctrlKey && !event.metaKey && ['ArrowUp', 'ArrowDown'].includes(event.code) && !event.target.closest?.('input, textarea, select')) { event.preventDefault(); step(event.code === 'ArrowUp' ? -1 : 1); }
-    else if (event.key === 'Escape') { event.preventDefault(); if (navigator.busy || !navigationNotice.hidden) { navigator.cancel('user'); navigationNotice.hidden = true; } else openPanel(false); }
+    else if (event.key === 'Escape') { event.preventDefault(); if (navigator.busy || !navigationNotice.hidden) { cancelManualNavigation(); } else openPanel(false); }
     else if (!event.isComposing && event.key === 'Enter' && event.target === search && filtered.length) { event.preventDefault(); jump(filtered[0].key); }
-    else if (!event.isComposing && event.key === 'ArrowDown' && event.target === search && filtered.length) { event.preventDefault(); rowMap.get(filtered[0].key)?.go.focus(); }
+    else if (!event.isComposing && event.key === 'ArrowDown' && event.target === search && filtered.length) { event.preventDefault(); rowMap.get(filtered[0].key)?.go.focus({preventScroll:true}); scrollListTo(filtered[0].key,false); }
     else if (!event.isComposing && event.target.matches?.('.message-link') && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
       const index = filtered.findIndex(item => item.key === event.target.dataset.key);
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? filtered.length - 1 : C.clamp(index + (event.key === 'ArrowUp' ? -1 : 1), 0, filtered.length - 1);
-      rowMap.get(filtered[next]?.key)?.go.focus();
+      rowMap.get(filtered[next]?.key)?.go.focus({preventScroll:true}); scrollListTo(filtered[next]?.key,false);
     }
     else if (!event.isComposing && event.target.matches?.('.heading-link') && ['ArrowUp','ArrowDown'].includes(event.key)) {
       event.preventDefault(); const links = rowMap.get(event.target.dataset.key)?.headingLinks || [];
-      const index = links.indexOf(event.target); links[C.clamp(index + (event.key === 'ArrowUp' ? -1 : 1),0,links.length - 1)]?.focus();
+      const index = links.indexOf(event.target);
+      const next = links[C.clamp(index + (event.key === 'ArrowUp' ? -1 : 1), 0, links.length - 1)];
+      next?.focus({preventScroll:true}); revealInList(next);
     }
   });
   on(document, 'keydown', event => {
@@ -769,7 +856,8 @@
   on(window, 'scroll', event => { if (!previewGuard?.blocked && !event.composedPath().includes(host)) { observeScrollDirection(); hidePreview(); requestPositionUpdate(); scheduleScan(160); } }, {capture: true, passive: true});
   on(window, 'resize', () => { renderSignature = ''; scheduleScan(100); hidePreview(); });
   on(window, 'popstate', () => { checkRoute(); scheduleScan(80); });
-  on(document, 'visibilitychange', () => { if (document.hidden) navigator.cancel('hidden'); if (!document.hidden) { checkRoute(); scheduleScan(80); } });
+  on(window, 'message', receiveThread);
+  on(document, 'visibilitychange', () => { if (document.hidden) cancelNavigation('hidden'); if (!document.hidden) { checkRoute(); scheduleScan(80); } });
   on(document, 'load', event => { if (event.target instanceof HTMLImageElement) scheduleScan(100); }, true);
   on(darkPreference, 'change', updateTheme);
   on(window, 'languagechange', () => {
@@ -803,42 +891,47 @@
       settings = C.settingsFromStorage(data);
       applyLanguage();
       renderSignature = ''; updateTheme(); updateVisibility();
-      if (!settings.enabled) { activity++; navigator.reset(); previewGuard?.reset(); navigationNotice.hidden = true; returnHistory.length = 0; expandedOutlines.clear(); nearbyKey = ''; returnButton.disabled = true; loadedIndex.reset(); items = []; railItems = []; filtered = []; diagnostics = {...diagnostics, users: 0, assistants: 0}; cancelAnimationFrame(ringFrame); focusRing.hidden = true; render(); }
+      if (!settings.enabled) { refreshPosition?.cancel('disabled'); activity++; navigator.reset(); previewGuard?.reset(); navigationNotice.hidden = true; returnHistory.length = 0; expandedOutlines.clear(); nearbyKey = ''; returnButton.disabled = true; loadedIndex.reset(); resetThread(); items = []; railItems = []; filtered = []; diagnostics = {...diagnostics, users: 0, assistants: 0}; cancelAnimationFrame(ringFrame); focusRing.hidden = true; render(); }
       else scanNow();
     } else if (changedStars) { render(); updateGeometry(); updateActive(); }
   }
-  for (const name of ['wheel', 'touchstart', 'pointerdown', 'keydown']) on(document, name, event => {
-    if (event.composedPath().includes(host)) return;
-    // A navigation hotkey already handled above is not a second manual-scroll gesture.
-    if (name === 'keydown' && event.defaultPrevented && event.altKey && event.shiftKey) return;
+  // The outline is also a reading surface. Capture here before website or
+  // shadow handlers consume input; a fresh jump shortcut runs later.
+  for (const name of ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown']) on(window, name, event => {
     if (name === 'keydown' && !['Escape', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) return;
-    activity++; navigator.cancel('user');
+    if (event.key === 'Escape' && event.composedPath().includes(host)) return;
+    // The button needs to survive until click. Its own handler takes over.
+    if (name === 'pointerdown' && event.composedPath().some(node => node === navigationCancel || node === navigationRetry)) return;
+    cancelManualNavigation();
   }, {capture: true, passive: true});
   chrome.storage.onChanged.addListener(storageChanged);
   function getStatus() {
     return {ok: true, version: C.VERSION, language:uiLanguage, platform:sitePlatform(), platformName:siteName(), enabled: settings.enabled, loaded: items.length, users: diagnostics.users || 0,
       assistants: diagnostics.assistants || 0, visible: railItems.length, matched: filtered.length, adapter: diagnostics.adapter, theme: host.dataset.theme,
       persistentBookmarks: scope.persistent, storageError,
-      history: {stage: 'observing', complete: false, indexed: items.length,
-        mounted: items.filter(m => m.target?.isConnected).length, summary: historySummary(), mode: 'loaded-only'},
+      history: {stage: thread.length ? 'indexed' : 'observing', complete: false, indexed: items.length,
+        mounted: items.filter(m => m.target?.isConnected).length, summary: historySummary(), mode: thread.length ? 'active-branch' : 'loaded-only'},
       navigation: navigator.status(),
+      refresh: refreshPosition?.status() || {stage:'inactive', reason:location.hash ? 'url-anchor' : 'not-reload', attempts:0},
       preview: previewGuard?.status(),
       diagnostics: {...diagnostics, scanCount, lastScanMs},
-      limits: ['仅本次页面实际加载过的消息；刷新或切换会话后重新建立', '点击已加载节点时按需自动翻页定位；失败提示重试，不弹缓存正文', '每条正文最多120000字符；超出总缓存预算时仅保留摘要与节点'].map(key=>t(key)),
+      limits: [thread.length ? '已索引当前分支 · 点击节点定位' : '仅本次页面实际加载过的消息；刷新或切换会话后重新建立',
+        '点击已加载节点时按需自动翻页定位；失败提示重试，不弹缓存正文', '每条正文最多120000字符；超出总缓存预算时仅保留摘要与节点'].map(key=>t(key)),
       // Deliberately no URL, conversation IDs, message IDs, search query or message text.
       panelOpen};
   }
   function messageListener(message, sender, respond) {
     if (sender.id !== chrome.runtime.id || destroyed || !message?.type?.startsWith('GTN_')) return;
     if (message.type === 'GTN_STATUS') { respond(getStatus()); return; }
-    if (message.type === 'GTN_RESET_INDEX') { navigator.reset(); navigationNotice.hidden = true; returnHistory.length = 0; expandedOutlines.clear(); nearbyKey = ''; returnButton.disabled = true; loadedIndex.reset(); items = []; renderSignature = ''; scanNow(); respond(getStatus()); return; }
+    if (message.type === 'GTN_RESET_INDEX') { navigator.reset(); navigationNotice.hidden = true; returnHistory.length = 0; expandedOutlines.clear(); nearbyKey = ''; returnButton.disabled = true; loadedIndex.reset(); resetThread(); items = []; renderSignature = ''; scanNow(); respond(getStatus()); return; }
     if (message.type === 'GTN_RESCAN') { scanNow(); respond(getStatus()); return; }
     if (message.type === 'GTN_OPEN') { openPanel(true, true); respond({ok: true}); return; }
     if (message.type === 'GTN_STEP') { step(message.delta === -1 ? -1 : 1); respond({ok: true}); }
   }
   chrome.runtime.onMessage.addListener(messageListener);
   function destroy() {
-    destroyed = true; activity++; previewGuard?.destroy(); navigator.destroy(); loadedIndex.reset(); observer.disconnect(); themeObserver.disconnect(); resizeObserver.disconnect();
+    refreshPosition?.cancel('destroyed');
+    destroyed = true; activity++; previewGuard?.destroy(); navigator.destroy(); loadedIndex.reset(); resetThread(); observer.disconnect(); themeObserver.disconnect(); resizeObserver.disconnect();
     clearInterval(routeTimer); clearTimeout(scanTimer); clearTimeout(toastTimer); cancelPress(); hidePreview();
     cancelAnimationFrame(frame); cancelAnimationFrame(ringFrame); listeners.forEach(remove => remove());
     try { chrome.storage.onChanged.removeListener(storageChanged); chrome.runtime.onMessage.removeListener(messageListener); } catch { /* Context invalidated. */ }
@@ -846,7 +939,7 @@
     expandedOutlines.clear(); exportURLs.forEach(url => URL.revokeObjectURL(url)); exportURLs.clear();
   }
   globalThis.__GTNextInstance = {destroy};
-  // Idle route lifecycle and DOM rescans only. Navigation runs exclusively after a user jump.
+  // Idle route lifecycle and DOM rescans do not move the conversation.
   routeTimer = setInterval(() => {
     if (document.hidden || destroyed) return;
     try { if (!chrome.runtime.id) { destroy(); return; } } catch { destroy(); return; }
@@ -858,5 +951,24 @@
     catch { storageError = true; toast('无法读取扩展设置。扩展更新后，请刷新页面。'); }
     if (destroyed) return;
     applyLanguage(); updateTheme(); updateVisibility(); if (settings.enabled) scanNow(); else render();
+    if (refreshPosition) {
+      if (!sameRefreshConversation(location.href)) refreshPosition.cancel('no-conversation');
+      else if (!settings.enabled || storageError) refreshPosition.cancel(storageError ? 'settings-unavailable' : 'disabled');
+      refreshPosition.start({
+        getLatestTarget: () => items.findLast(item => item.target?.isConnected)?.target,
+        isCurrent: () => settings.enabled && !destroyed && sameRefreshConversation(location.href),
+        isPaused: () => !!previewGuard?.blocked,
+        isLatestMounted: () => {
+          const latest = thread.findLast(item => item.role === 'user');
+          return latest ? !!findItem(latest.key)?.target?.isConnected : null;
+        },
+        onStatus: ({stage, reason, attempts}) => {
+          host.dataset.refreshStage = stage;
+          host.dataset.refreshReason = reason;
+          host.dataset.refreshAttempts = String(attempts);
+          if (stage === 'done') requestPositionUpdate();
+        }
+      });
+    }
   })();
 })();

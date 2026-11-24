@@ -1,0 +1,145 @@
+/* Read the active ChatGPT transcript model before its rows mount in the viewport. */
+(function () {
+  'use strict';
+  if (window.top !== window) return;
+  const BUS = 'gtn-chat-thread-v1';
+  const SCROLL = '.thread-scroll-container';
+  const TURN = '[data-turn-key], [data-testid^="conversation-turn-"], [data-turn="user"]';
+  const MESSAGES = '[data-message-id], [data-chatgpt-search-message-ids]';
+  const MAX_ROWS = 20000, MAX_TEXT = 120000, TEXT_BUDGET = 8 * 1024 * 1024;
+  let lastRows, lastRoute, revision = 0;
+  globalThis.__GTNextPageThread?.destroy();
+
+  const value = (object, key) => object && Object.getOwnPropertyDescriptor(object, key)?.value;
+  const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 256 && !/\s/.test(id);
+  const ids = items => [...new Set(items.filter(validId))].slice(0, 32);
+  function ancestors(head) {
+    const path = [], visited = new Set();
+    for (let fiber = head; fiber && path.length < 640 && !visited.has(fiber); fiber = value(fiber, 'return')) {
+      visited.add(fiber);
+      path.push(fiber);
+    }
+    return path;
+  }
+  function committedPath(node) {
+    const property = Object.getOwnPropertyNames(node).find(key => key.startsWith('__reactFiber$'));
+    if (!property) return [];
+    const head = value(node, property), alternate = value(head, 'alternate');
+    const props = value(node, property.replace('Fiber', 'Props'));
+    const current = props && value(alternate, 'memoizedProps') === props && value(head, 'memoizedProps') !== props
+      ? alternate : head;
+    const path = ancestors(current), top = path.at(-1);
+    const root = value(value(top, 'stateNode'), 'current');
+    return root && top !== root ? ancestors(value(current, 'alternate')) : path;
+  }
+  function mountedIds(nodes) {
+    const mounted = new Set();
+    for (const node of nodes) {
+      mounted.add(node.getAttribute('data-turn-key'));
+      for (const message of [node, ...node.querySelectorAll(MESSAGES)]) {
+        const values = [message.getAttribute('data-message-id'), ...(message.getAttribute('data-chatgpt-search-message-ids') || '').split(/\s+/)];
+        for (const id of values) if (validId(id)) mounted.add(id);
+      }
+    }
+    mounted.delete(null);
+    return mounted;
+  }
+  function transcript(conversationId) {
+    const main = document.querySelector('main:not([hidden]), [role="main"]:not([hidden])');
+    const roots = [...document.querySelectorAll(SCROLL), main].filter(Boolean);
+    for (const root of roots) {
+      if (root.closest('[hidden], [inert], [aria-hidden="true"], [role="dialog"]')) continue;
+      const turns = [...root.querySelectorAll(TURN)].filter(node => !node.closest('[hidden], [inert], [aria-hidden="true"], [role="dialog"]'));
+      if (!turns.length) continue;
+      const seeds = [...new Set([turns.at(-1), turns[0], turns[Math.floor(turns.length / 2)]])];
+      const witnesses = mountedIds(seeds);
+      for (const node of seeds) {
+        let virtualRows;
+        for (const fiber of committedPath(node).slice(0, 40)) {
+          const props = value(fiber, 'memoizedProps');
+          if (value(props, 'conversationId') === conversationId) {
+            const entries = value(props, 'entries');
+            if (isTranscript(entries, conversationId, witnesses, true)) return entries;
+          }
+          const rows = value(props, 'rows');
+          if (!virtualRows && typeof value(props, 'getRowKey') === 'function' && isTranscript(rows, conversationId, witnesses, false)) {
+            virtualRows = rows;
+          }
+        }
+        if (virtualRows) return virtualRows;
+      }
+    }
+    return null;
+  }
+  function isTranscript(rows, conversationId, witnesses, owned) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > MAX_ROWS) return false;
+    let matched = false;
+    for (let i = 0; i < rows.length; i++) {
+      const row = value(rows, i), turn = value(row, 'turn');
+      if (!Array.isArray(value(turn, 'items'))) continue;
+      const id = value(row, 'conversationId');
+      if (id !== conversationId && (id != null || !owned)) return false;
+      const messageIds = value(turn, 'messageIds');
+      matched ||= witnesses.has(value(row, 'id')) || witnesses.has(value(turn, 'firstServerMessageId')) ||
+        (Array.isArray(messageIds) && messageIds.slice(0, 128).some(id => witnesses.has(id)));
+    }
+    return matched;
+  }
+  function project(rows) {
+    const messages = [];
+    let remaining = TEXT_BUDGET;
+    function append(role, turnKey, messageIds, content) {
+      if (!messageIds.length && !validId(turnKey)) return;
+      const text = typeof content === 'string' ? content : '';
+      const excerpt = text.slice(0, Math.min(MAX_TEXT, Math.max(remaining, 160)));
+      remaining -= excerpt.length;
+      messages.push({role, turnKey, ids: messageIds, text: excerpt, truncated: excerpt.length < text.length});
+    }
+    for (let i = 0; i < rows.length; i++) {
+      const row = value(rows, i), turn = value(row, 'turn'), entries = value(turn, 'items');
+      if (!Array.isArray(entries)) continue;
+      const first = value(turn, 'firstServerMessageId'), turnKey = validId(first) ? first : value(row, 'id');
+      const replyIds = [], replies = [];
+      for (let n = 0; n < entries.length; n++) {
+        const entry = value(entries, n), type = value(entry, 'type');
+        if (type === 'user-message' && !value(entry, 'isToolOutput')) {
+          const prompt = value(entry, 'initialEditMessage');
+          append('user', turnKey, ids([value(entry, 'serverMessageId'), value(entry, 'messageId')]),
+            typeof prompt === 'string' ? prompt : value(entry, 'message'));
+        } else if (type === 'assistant-message') {
+          const phase = value(entry, 'phase');
+          if (phase && phase !== 'final_answer' && phase !== 'final') continue;
+          const sourceIds = value(entry, 'sourceMessageIds');
+          replyIds.push(value(entry, 'messageId'), value(entry, 'latestMessageId'), ...(Array.isArray(sourceIds) ? sourceIds.slice(0, 32) : []));
+          const text = value(entry, 'content');
+          // The site's widget directives are references, not reply text.
+          replies.push(typeof text === 'string' && !/^\s*::[^\s{]{1,48}\{/.test(text) ? text.slice(0, MAX_TEXT + 1) : '');
+        }
+      }
+      if (replies.length) append('assistant', turnKey, ids(replyIds), replies.join('\n\n'));
+    }
+    return messages;
+  }
+  function receive(event) {
+    if (event.source !== window || event.origin !== location.origin) return;
+    const request = event.data, route = location.pathname.replace(/\/$/, '');
+    const conversationId = /(?:^|\/)c\/([^/]+)$/.exec(route)?.[1];
+    const now = Date.now();
+    if (!conversationId || request?.bus !== BUS || request.type !== 'read' || request.route !== route ||
+        !/^[a-f0-9]{24,64}$/.test(request.id) || !Number.isFinite(request.deadline) ||
+        request.deadline < now || request.deadline > now + 3000 ||
+        !document.getElementById('gpt-timeline-next-root')) return;
+    try {
+      const rows = transcript(conversationId);
+      if (!rows) return;
+      if (lastRoute === route && lastRows?.deref() === rows && request.revision === revision) return;
+      const messages = project(rows);
+      if (!messages.length) return;
+      lastRows = new WeakRef(rows);
+      lastRoute = route;
+      window.postMessage({bus: BUS, type: 'snapshot', id: request.id, route, revision: ++revision, messages}, location.origin);
+    } catch { /* An unsupported transcript leaves the DOM index available. */ }
+  }
+  window.addEventListener('message', receive);
+  globalThis.__GTNextPageThread = {destroy() { window.removeEventListener('message', receive); }};
+})();

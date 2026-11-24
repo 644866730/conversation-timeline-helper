@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "对话时间轴助手",
-  "version": "1.8.1",
-  "description": "为 ChatGPT 和 Gemini 网页提供固定高度、无滑条的对话时间轴，随已加载消息更新；支持消息定位、悬停预览、搜索和本地收藏。非官方扩展。",
+  "name": "Conversation Timeline 对话时间线 : GPT/Gemini",
+  "version": "1.9.3",
+  "description": "为 ChatGPT 和 Gemini 提供对话时间轴。ChatGPT 自动索引当前对话并在刷新后定位最新消息。支持消息定位、预览、搜索和本地收藏。非官方扩展。",
   "minimum_chrome_version": "120",
   "permissions": [
     "storage"
   ],
   "action": {
-    "default_title": "对话时间轴助手 · 设置与诊断",
+    "default_title": "Conversation Timeline 对话时间线 : GPT/Gemini · 设置与诊断",
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -27,10 +27,22 @@
     {
       "matches": [
         "https://chatgpt.com/*",
+        "https://chat.openai.com/*",
+        "https://gemini.google.com/*"
+      ],
+      "js": ["src/refresh-position.js"],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "https://chatgpt.com/*",
         "https://chat.openai.com/*"
       ],
       "js": [
-        "src/page-navigation.js"
+        "src/page-navigation.js",
+        "src/page-thread.js"
       ],
       "run_at": "document_idle",
       "all_frames": false,

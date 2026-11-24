@@ -3,7 +3,15 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../src/core.js');
 test('settings default is copied, not mutable singleton', () => { const a=C.normalizeSettings(); a.enabled=false; assert.equal(C.DEFAULTS.enabled,true); });
-test('settings reject truthy strings and unknown fields', () => { const x=C.normalizeSettings({enabled:'false',includeAssistant:1,evil:true}); assert.equal(x.enabled,true);assert.equal(x.includeAssistant,true);assert.equal(x.evil,undefined); });
+test('settings reject truthy strings and unknown fields', () => { const x=C.normalizeSettings({enabled:'false',includeAssistant:1,evil:true}); assert.equal(x.enabled,true);assert.equal(x.includeAssistant,false);assert.equal(x.evil,undefined); });
+
+test('fresh and missing preferences default to questions; explicit existing choices survive', () => {
+  assert.equal(C.DEFAULTS.includeAssistant,false);
+  assert.equal(C.settingsFromStorage({}).includeAssistant,false);
+  assert.equal(C.settingsFromStorage({'gtn:setting:theme':'dark'}).includeAssistant,false);
+  assert.equal(C.settingsFromStorage({'gtn:setting:includeAssistant':true}).includeAssistant,true);
+  assert.equal(C.settingsFromStorage({'gtn:setting:includeAssistant':false}).includeAssistant,false);
+});
 test('settings safely handle null / array input', () => {assert.deepEqual(C.normalizeSettings(null),C.DEFAULTS);assert.deepEqual(C.normalizeSettings([]),C.DEFAULTS);});
 test('settings enum validation', () => {assert.equal(C.normalizeSettings({theme:'javascript:',side:'middle'}).theme,'auto');assert.equal(C.normalizeSettings({side:'middle'}).side,'right');});
 test('vertical range clamps and rounds', () => {assert.equal(C.normalizeSettings({verticalPosition:100}).verticalPosition,75);assert.equal(C.normalizeSettings({verticalPosition:0}).verticalPosition,25);assert.equal(C.normalizeSettings({verticalPosition:50.8}).verticalPosition,51);assert.equal(C.normalizeSettings({verticalPosition:NaN}).verticalPosition,52);});
