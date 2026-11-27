@@ -31,10 +31,35 @@ test('offline translations load before controllers on both platforms and setting
 test('versions agree',()=>assert.equal(require('../src/core.js').VERSION,manifest.version));
 test('embedded CSS equals maintained source',()=>{const vm=require('node:vm'),ctx={};vm.runInNewContext(fs.readFileSync(path.join(root,'src/styles.js'),'utf8'),ctx);assert.equal(ctx.GTNextCSS,fs.readFileSync(path.join(root,'src/timeline.css'),'utf8'));});
 test('no eval, executable HTML sinks, external sockets or third-party runtime dependencies',()=>{for(const file of [...scripts,'popup/i18n.js','popup/popup.js']){const text=fs.readFileSync(path.join(root,file),'utf8');for(const pattern of [/\beval\s*\(/,/new\s+Function\s*\(/,/\.innerHTML\s*=/,/insertAdjacentHTML\s*\(/,/\bWebSocket\b/,/\bXMLHttpRequest\b/])assert.doesNotMatch(text,pattern,file);}});
-test('no network or history access exists in any runtime script',()=>{for(const file of [...scripts,'popup/i18n.js','popup/popup.js']){const s=fs.readFileSync(path.join(root,file),'utf8');assert.doesNotMatch(s,/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|backend-api|accessToken|GTN_LOAD_HISTORY|GTN_SCROLL_HISTORY|GTN_CANCEL_HISTORY/);}});
+test('only the isolated current-chat document reader can fetch, with same-origin credentials and no redirects',()=>{
+ const reader='src/chat-history.js';
+ assert.ok(manifest.content_scripts.some(s=>s.world==='ISOLATED'&&s.js.includes(reader)));
+ for(const file of [...scripts,'popup/i18n.js','popup/popup.js']){
+  const source=fs.readFileSync(path.join(root,file),'utf8');
+  assert.doesNotMatch(source,/XMLHttpRequest|WebSocket|sendBeacon|backend-api|accessToken|document\.cookie/);
+  if(file!==reader) assert.doesNotMatch(source,/\bfetch\s*\(/);
+  else {
+   assert.equal([...source.matchAll(/\bfetch\s*\(/g)].length,1);
+   for(const option of ["mode:'same-origin'","credentials:'same-origin'","redirect:'error'","cache:'no-store'"])assert.ok(source.includes(option));
+   assert.doesNotMatch(source,/\b(?:DOMParser|scrollTo|scrollBy|scrollIntoView|click|focus)\b|\.scrollTop\s*=|chrome\.storage/);
+  }
+ }
+});
 test('transcript reader has no scroll, click, focus or authentication access',()=>{
  const s=fs.readFileSync(path.join(root,'src/page-thread.js'),'utf8');
  assert.doesNotMatch(s,/\b(?:scrollTo|scrollBy|scrollIntoView|click|focus)\s*\(|\bscrollTop\s*=|document\.cookie|chrome\.storage|setInterval|setTimeout/);
+});
+test('background document URL only targets normal chats on their original ChatGPT origin',()=>{
+ const {messageURL}=require('../src/chat-history.js');
+ for(const url of ['https://chatgpt.com/c/abc?q=old#end','https://chat.openai.com/g/g-demo/c/abc','https://chatgpt.com/g/g-%E7%A4%BA%E4%BE%8B/c/abc/']){
+  const actual=messageURL(url,'real-msg');
+  assert.equal(actual.origin,new URL(url).origin);assert.equal(actual.pathname,new URL(url).pathname);
+  assert.equal(actual.search,'?messageId=real-msg');assert.equal(actual.hash,'');
+ }
+ for(const url of ['https://chatgpt.com/c/a?temporary-chat=true','https://gemini.google.com/c/a','https://chatgpt.com/share/a',
+   'https://chatgpt.com.evil.test/c/a','http://chatgpt.com/c/a','https://chatgpt.com:456/c/a','https://chatgpt.com/g/x%2Fy/c/a'])
+  assert.equal(messageURL(url,'real-msg'),null,url);
+ assert.equal(messageURL('https://chatgpt.com/c/a','../../b'),null);
 });
 test('popups have only bundled script sources and no inline handlers',()=>{for(const f of [manifest.action.default_popup,manifest.options_ui.page]){const html=fs.readFileSync(path.join(root,f),'utf8');assert.doesNotMatch(html,/<script(?![^>]*\bsrc=)[^>]*>/i);assert.doesNotMatch(html,/<script[^>]*src=["']https?:/i);assert.doesNotMatch(html,/\bon(click|change|load)=/i);}});
 test('test/demo shims are not shipped as injected code',()=>{for(const file of scripts)assert.doesNotMatch(file,/demo|mock|tests/);});

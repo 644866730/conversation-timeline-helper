@@ -1,10 +1,10 @@
-# Conversation Timeline 对话时间线 : GPT/Gemini · 1.9.3
+# Conversation Timeline 对话时间线 : GPT/Gemini · 1.10.0
 
 **[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
 
 适用于 ChatGPT 与 Gemini 网页版的非官方对话导航扩展。支持 `chatgpt.com`、`chat.openai.com` 和 `gemini.google.com`。时间轴固定高度，顶部是索引中的最早消息，底部是最新消息。较早节点会随消息数量增加逐渐压密。
 
-ChatGPT 自动索引当前分支的提问和回复，包括虚拟列表中还未挂载的消息。建立索引时保留阅读位置。点击旧节点时，扩展通过网页原生滚动或分页定位原消息。遇到无法识别的网页版本时，时间轴随实际挂载的消息更新。
+打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。点击旧节点时，扩展通过网页原生滚动或分页定位原消息。遇到无法识别的网页版本时，时间轴随实际挂载的消息更新。
 
 ChatGPT 近距离跳转使用短过渡，滚轮、触摸或阅读按键可立即接管。远距离跳转优先按当前虚拟列表的坐标直达目标。启用系统的减少动态效果后，近距离跳转也会直接到达。
 

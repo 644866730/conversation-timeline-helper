@@ -1,15 +1,16 @@
-# 对话时间线 · v1.9.3
+# 对话时间线 · v1.10.0
 
 **Conversation Timeline** 为 ChatGPT 与 Gemini 网页提供时间轴、消息搜索、收藏和章节导航，适用于 Microsoft Edge 和 Chrome。
 
 **[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
 
-固定高度的时间轴按消息顺序排列。ChatGPT 打开对话后，可在阅读原位索引当前分支中页面已持有的消息。Gemini 的时间轴随实际加载的消息更新。
+固定高度的时间轴按消息顺序排列。打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。Gemini 的时间轴随实际加载的消息更新。
 
 [产品网站](https://644866730.github.io/conversation-timeline-helper/) · [隐私政策](https://644866730.github.io/conversation-timeline-helper/privacy.html) · [English privacy policy](https://644866730.github.io/conversation-timeline-helper/privacy-en.html) · [使用帮助](https://644866730.github.io/conversation-timeline-helper/support.html) · [问题反馈](https://github.com/644866730/conversation-timeline-helper/issues)
 
 ## 近期更新
 
+- 打开或切换对话即可后台加载历史节点、搜索早期提问；目录会显示加载状态。
 - 品牌图标采用紫罗兰渐变的交叠对话气泡。
 - 刷新 ChatGPT 后定位到最新一轮，包括页面已显示的思考或生成状态。
 - 近距离跳转采用可中断的短过渡。远距离优先使用网页已有的节点坐标。
@@ -43,7 +44,7 @@
 
 ## 安装源码版本
 
-当前源码版本为 **1.9.3**，最低 Chromium 版本为 **120**。商店可安装的版本以商店页面为准。
+当前源码版本为 **1.10.0**，最低 Chromium 版本为 **120**。商店可安装的版本以商店页面为准。
 
 1. 使用 **Code → Download ZIP** 并解压，或克隆本仓库。
 2. 在 Edge 打开 `edge://extensions/`，或在 Chrome 打开 `chrome://extensions/`，开启开发者模式。
@@ -64,7 +65,7 @@ git clone https://github.com/644866730/conversation-timeline-helper.git
 
 聊天正文、搜索词和阅读锚点仅在当前标签页内存处理。持久存储只保存设置、收藏匹配指纹和收藏时间，不保存正文、搜索词或完整会话 URL，不用 `chrome.storage.sync`。指纹不是加密或匿名保证。
 
-扩展不向开发者发送聊天或使用数据，没有遥测、广告分析或远程可执行代码。点击旧节点可能触发网站自身的原生加载。用户主动导出 Markdown 时，所选消息正文会写入本地文件；导出文件由用户保存、分享和删除。详见 [完整隐私说明](extension/PRIVACY.md)。
+扩展不向开发者发送聊天或使用数据，没有遥测、广告分析或远程可执行代码。打开或切换受支持的 ChatGPT 对话时，扩展使用浏览器现有的登录状态，在后台读取同一站点的当前对话网页。请求包含当前会话路径及用于定位的消息标识。扩展在当前标签页内核对会话和分支，按需读取更早的记录。关闭时间轴或切换对话会取消原请求。用户主动导出 Markdown 时，所选消息正文会写入本地文件；导出文件由用户保存、分享和删除。详见 [完整隐私说明](extension/PRIVACY.md)。
 
 ## 目录结构
 
@@ -113,17 +114,17 @@ v1.8.0 验证基线共 **300 项自动检查通过**：116 项 Node 检查、66 
 
 ```sh
 # 商店上传包：manifest.json 在 ZIP 根目录，仅运行与许可文件
-python tools/package_store.py --output ../dist/Conversation-Timeline-v1.9.3-store-upload.zip
+python tools/package_store.py --output ../dist/Conversation-Timeline-v1.10.0-store-upload.zip
 
 # 完整工程包：含源码、测试、演示与开发文档
-python tools/package.py --output ../dist/Conversation-Timeline-v1.9.3-source.zip
+python tools/package.py --output ../dist/Conversation-Timeline-v1.10.0-source.zip
 ```
 
 不要把整个仓库 ZIP 或带顶层目录的源码包作为商店上传包。网站页面和内置隐私披露应保持一致；商店分发、审核与更新由对应平台处理。
 
 ## 已知限制与反馈
 
-网页结构、虚拟列表和账号灰度界面会变化，可能影响识别或定位。未加载历史、已删除消息或隐藏分支不会被自动恢复。预览关闭后的校正有时间限制，新手动动作会终止校正。
+网页结构、虚拟列表和账号灰度界面会变化，可能影响识别或定位。如果 ChatGPT 只返回部分历史，目录会标示覆盖范围。已删除消息和其他分支不在当前索引中。预览关闭后的校正有时间限制，新手动动作会终止校正。
 
 兼容性改进见 [更新记录](extension/CHANGELOG.md)。通过 [Issues](https://github.com/644866730/conversation-timeline-helper/issues) 反馈普通问题；请提供扩展/浏览器版本、操作步骤和预期/实际结果。分享诊断或截图前移除私人聊天、Cookie、密码和令牌。贡献见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题见 [SECURITY.md](SECURITY.md)。
 

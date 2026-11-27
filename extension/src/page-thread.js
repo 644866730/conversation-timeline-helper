@@ -7,7 +7,7 @@
   const TURN = '[data-turn-key], [data-testid^="conversation-turn-"], [data-turn="user"]';
   const MESSAGES = '[data-message-id], [data-chatgpt-search-message-ids]';
   const MAX_ROWS = 20000, MAX_TEXT = 120000, TEXT_BUDGET = 8 * 1024 * 1024;
-  let lastRows, lastRoute, revision = 0;
+  let lastSnapshot, lastRoute, revision = 0;
   globalThis.__GTNextPageThread?.destroy();
 
   const value = (object, key) => object && Object.getOwnPropertyDescriptor(object, key)?.value;
@@ -132,10 +132,16 @@
     try {
       const rows = transcript(conversationId);
       if (!rows) return;
-      if (lastRoute === route && lastRows?.deref() === rows && request.revision === revision) return;
       const messages = project(rows);
       if (!messages.length) return;
-      lastRows = new WeakRef(rows);
+      const lastMessages = lastSnapshot?.deref();
+      if (lastRoute === route && request.revision === revision && lastMessages?.length === messages.length &&
+          messages.every((m, i) => {
+            const old = lastMessages[i];
+            return old.role === m.role && old.turnKey === m.turnKey && old.text === m.text && old.truncated === m.truncated &&
+              old.ids.length === m.ids.length && m.ids.every((id, n) => old.ids[n] === id);
+          })) return;
+      lastSnapshot = new WeakRef(messages);
       lastRoute = route;
       window.postMessage({bus: BUS, type: 'snapshot', id: request.id, route, revision: ++revision, messages}, location.origin);
     } catch { /* An unsupported transcript leaves the DOM index available. */ }

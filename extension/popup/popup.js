@@ -48,7 +48,7 @@
     if (connected === null) {
       $('status-title').textContent = t('正在连接页面'); $('coverage').textContent = t('连接中');
       $('role-count').textContent = t('等待当前对话'); $('mounted-count').textContent = t('本页已加载索引');
-      $('status-detail').textContent = t('只记录你实际加载过的消息，不自动补全历史。');
+      $('status-detail').textContent = t('等待当前对话');
       $('diagnostics').textContent = t('暂无页面诊断'); return;
     }
     if (connected && lastStatus) {
@@ -61,9 +61,10 @@
       $('total-count').textContent = (h.indexed ?? status.loaded ?? 0).toLocaleString(I.resolve(settings.language || 'auto'));
       $('role-count').textContent = t('{users} 条提问 · {assistants} 条回复', {users:status.users || 0, assistants:status.assistants || 0});
       $('mounted-count').textContent = t('仅当前对话 · 本地处理');
-      $('coverage').textContent = t(!status.enabled ? '已关闭' : h.mode === 'active-branch' ? '已索引当前分支' : '随页更新');
+      $('coverage').textContent = t(!status.enabled ? '已关闭' : h.complete ? '已索引当前分支' : '随页更新');
       $('coverage').dataset.state = status.enabled ? 'ready' : '';
-      $('status-detail').textContent = t(status.enabled ? '搜索已加载内容，点击旧节点按需定位。' : '打开右上角开关，恢复对话导航。');
+      $('status-detail').textContent = t(!status.enabled ? '打开右上角开关，恢复对话导航。' :
+        h.stage === 'loading' ? '正在后台加载当前对话历史…' : h.stage === 'partial' ? '已索引部分历史 · 点击节点定位' : '搜索已加载内容，点击旧节点按需定位。');
       // Diagnostic field names are stable machine-readable keys, not translated values.
       $('diagnostics').textContent = JSON.stringify({...status.diagnostics, history:h, navigation:status.navigation, refresh:status.refresh}, null, 2);
       for (const id of ['open-directory', 'rescan', 'rescan-main', 'reset-index']) $(id).disabled = !status.enabled;

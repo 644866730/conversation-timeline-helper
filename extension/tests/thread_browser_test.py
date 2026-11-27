@@ -3,8 +3,10 @@
 import argparse
 from pathlib import Path
 import tempfile
+from urllib.parse import urlsplit, parse_qs
 
 from playwright.sync_api import expect, sync_playwright
+from history_fixture import run_history
 
 SOURCE = Path(__file__).resolve().parents[1]
 URL = "https://chatgpt.com/c/thread-fixture"
@@ -111,6 +113,8 @@ def run(context, name):
     def reply(route):
         if route.request.url == URL:
             route.fulfill(content_type="text/html", body=HTML)
+        elif urlsplit(route.request.url).netloc == "chatgpt.com" and set(parse_qs(urlsplit(route.request.url).query)) == {"messageId"}:
+            route.fulfill(status=503, content_type="text/plain", body="Offline fixture")
         else:
             requests.append(route.request.url)
             route.abort()
@@ -185,7 +189,9 @@ def main():
     parser.add_argument("--extension", type=Path, default=SOURCE)
     parser.add_argument("--match")
     args = parser.parse_args()
-    cases = [name for name in ["index", "refresh", "branch", "route", "append", "jump"] if not args.match or args.match in name]
+    cases = [name for name in ["index", "refresh", "branch", "route", "append", "jump", "history-pages",
+             "history-dom", "history-stale", "history-edit", "history-partial", "history-owner", "history-cycle",
+             "history-live", "history-reconnect", "history-overlap"] if not args.match or args.match in name]
     if not cases:
         return 1
     passed = 0
@@ -197,7 +203,10 @@ def main():
         try:
             for name in cases:
                 try:
-                    run(context, name)
+                    if name.startswith("history-"):
+                        run_history(context, name, HTML, URL, HOST)
+                    else:
+                        run(context, name)
                     passed += 1
                     print(f"PASS {name}", flush=True)
                 except Exception as error:

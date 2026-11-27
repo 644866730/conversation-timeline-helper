@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Conversation Timeline 对话时间线 : GPT/Gemini · 隐私政策</title><link rel="stylesheet" href="src/theme.css"><link rel="stylesheet" href="privacy.css"></head><body><header><img src="icons/icon128.png" alt=""><div><strong>Conversation Timeline 对话时间线 : GPT/Gemini</strong><br><span>让长对话，更好找。</span></div></header><main><h1>隐私政策</h1><p>适用版本为 1.9.0 及后续使用同一数据处理方式的版本。生效日期为 2026 年 10 月 17 日，更新日期为 2026 年 11 月 23 日。</p>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Conversation Timeline 对话时间线 : GPT/Gemini · 隐私政策</title><link rel="stylesheet" href="src/theme.css"><link rel="stylesheet" href="privacy.css"></head><body><header><img src="icons/icon128.png" alt=""><div><strong>Conversation Timeline 对话时间线 : GPT/Gemini</strong><br><span>让长对话，更好找。</span></div></header><main><h1>隐私政策</h1><p>适用版本为 1.10.0 及后续使用同一数据处理方式的版本。生效日期为 2026 年 10 月 17 日，更新日期为 2026 年 11 月 27 日。</p>
 <h2>发布者与联系</h2>
 <p>发布者：GuanChanghao。隐私与支持联系：NikieRamamonjisoa@gmail.com。本政策适用于从 Microsoft Edge Add-ons、Chrome 网上应用店或发布者提供的其他来源安装的本扩展。</p>
 <h2>1. 功能与适用范围</h2>
@@ -18,7 +18,7 @@
 <p>设置与持久收藏在当前浏览器配置中保留，直至用户重置/清空、删除扩展本地数据或卸载扩展。临时会话收藏不持久保存。关闭时间轴不会删除持久收藏。扩展不使用 chrome.storage.sync 自动同步这些数据。</p>
 <p>可在“高级与数据 → 本地收藏与备份”清空收藏，在“恢复默认设置”重置设置，或通过浏览器卸载扩展。清空和卸载不删除用户已导出的 JSON 或 Markdown 文件，需要用户自行删除这些文件。它们不会删除 ChatGPT 或 Gemini 的原聊天。</p>
 <h2>4. 网络、页面内通信与共享</h2>
-<p>扩展自身不向开发者、广告商、分析服务或第三方服务器发送聊天、收藏、搜索或使用数据，不读取密码、Cookie、登录令牌或支付信息，不拦截网页请求，也不自行构造会话接口请求。</p>
+<p>打开或切换受支持的 ChatGPT 对话时，扩展使用浏览器现有的登录状态，在后台读取同一站点的当前对话网页。请求包含当前会话路径及用于定位的消息标识。扩展在当前标签页内核对会话和分支，按需读取更早的记录。关闭时间轴或切换对话会取消原请求。扩展自身不向开发者、广告商、分析服务或第三方服务器发送聊天、收藏、搜索或使用数据，不读取密码、Cookie、登录令牌或支付信息，不拦截网页请求，也不自行构造会话接口请求。</p>
 <p>用户点击时间轴节点时，扩展可能滚动页面或点击已识别的原生历史分页按钮。在 ChatGPT 上，扩展可读取网页已有的精确位置测量值来辅助定位。对应网站可能按自身逻辑向其服务发起原生加载请求。用户可按 Esc、手动滚动或点击“取消”停止扩展后续导航动作。已经发出的网页请求由网站处理。</p>
 <p>刷新当前对话时，扩展会检查本页滚动范围和网站末尾状态，在初次加载期间滚动到对话末尾。用户开始手动浏览后，自动定位立即结束。刷新定位的状态、原因和尝试次数仅保留在当前页面内存中，可在扩展的适配与诊断中查看。</p>
 <p>ChatGPT 的页面助手与隔离脚本在同一标签页内传递当前分支的消息索引和可用纯文本，以及定位所需的标识和坐标。读取分支数据时保持阅读位置。页面内通信对网站自身可见。完成点击定位仍需校验实际页面中的原消息。Gemini 的索引来自网页实际挂载的消息。</p>

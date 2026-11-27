@@ -135,7 +135,8 @@
   let previewGuard = null;
   const Index = globalThis.GTNextLoadedIndex, loadedIndex = Index.create();
   const THREAD_BUS = 'gtn-chat-thread-v1';
-  let thread = [], threadRevision = 0, threadSignature = '', threadRequest, threadTimer = 0, threadReadAfter = 0;
+  let thread = [], liveThread = [], threadRevision = 0, threadSignature = '', threadRequest, threadTimer = 0, threadReadAfter = 0;
+  let historyRead = null;
   const navigator = globalThis.GTNextNavigation.create({
     items: () => items, scan: scanNow, route: () => C.routeFromURL(location.href),
     platform: sitePlatform,
@@ -188,8 +189,14 @@
       {count:items.length,mounted:items.filter(m=>m.target?.isConnected).length});
   }
   function updateHistoryLine() {
-    historyLabel.textContent = t('已加载 {count} 条消息 · 仅当前对话',{count:items.length}); historyLine.dataset.state = 'ready';
-    footnote.textContent = t(thread.length ? '已索引当前分支 · 点击节点定位' : '仅已加载消息 · 点击节点才自动翻页定位');
+    historyLabel.textContent = t('已加载 {count} 条消息 · 仅当前对话',{count:items.length});
+    historyLine.dataset.state = historyRead?.stage || 'ready';
+    footnote.textContent = t(historyNote());
+  }
+  function historyNote() {
+    if (historyRead?.stage === 'loading') return '正在后台加载当前对话历史…';
+    if (historyRead?.stage === 'partial') return '已索引部分历史 · 点击节点定位';
+    return thread.length ? '已索引当前分支 · 点击节点定位' : '仅已加载消息 · 点击节点才自动翻页定位';
   }
   function updateNavigationStatus(status) {
     returnButton.disabled = !returnHistory.length || status.stage === 'locating';
@@ -324,13 +331,76 @@
   function resetThread() {
     clearTimeout(threadTimer);
     threadTimer = 0; threadReadAfter = 0; threadRevision = 0; threadSignature = '';
-    thread = []; threadRequest = null;
+    stopHistory();
+    liveThread = []; thread = []; threadRequest = null;
+  }
+  function stopHistory() {
+    if (historyRead) {
+      historyRead.controller.abort();
+      clearTimeout(historyRead.timer);
+      historyRead = null;
+    }
+  }
+  function syncHistory(domItems) {
+    const loader = globalThis.GTNextChatHistory;
+    if (!loader || sitePlatform() !== 'chatgpt' || !/(?:^|\/)c\/[\w-]+$/.test(route)) return;
+    const model = !!liveThread.length;
+    // The model owns the live suffix, including optimistic and streaming turns. Its first
+    // stable prompt is the join. With DOM only, verify the visible branch near its end.
+    const item = model ? liveThread.find(m => m.role === 'user') :
+      domItems.findLast(m => m.messageIds?.length || (m.role === 'user' && m.target?.closest('[data-turn-key]')));
+    const anchor = item?.messageIds?.[0] || (model ? item?.navigationKeys?.[0] : item?.target?.closest('[data-turn-key]')?.dataset.turnKey);
+    if (!anchor || !loader.messageURL(location.href, anchor)) return;
+    const indexOfAnchor = list => list.findIndex(m => m.role === item.role && (m.messageIds.includes(anchor) ||
+      (m.role === 'user' && m.navigationKeys.includes(anchor))));
+    if (historyRead?.anchor === anchor && historyRead.model === model) {
+      if (model && historyRead.live !== liveThread) {
+        thread = historyRead.prefix.concat(liveThread);
+        historyRead.live = liveThread;
+      }
+      return;
+    }
+    // A sliding window can start inside the verified branch. Retain only its proven
+    // ancestors so editing a prompt or regenerating a reply drops the old suffix.
+    const join = historyRead?.stage === 'complete' ? indexOfAnchor(thread) : -1;
+    if (join >= 0 && !model && !historyRead.model) return;
+    const prefix = model && join >= 0 ? thread.slice(0, join) : [];
+    stopHistory();
+    const state = {anchor, model, prefix, live:liveThread, route, controller:new AbortController(), attempts:0,
+      timer:0, stage:model && join >= 0 ? 'complete' : 'loading'};
+    historyRead = state;
+    thread = model ? prefix.concat(liveThread) : [];
+    if (state.stage === 'complete') return;
+    const current = () => historyRead === state && !state.controller.signal.aborted && !destroyed &&
+      settings.enabled && state.route === C.routeFromURL(location.href);
+    async function read() {
+      if (!current()) return;
+      state.attempts++;
+      const result = await loader.load(anchor, state.controller.signal, !model).catch(() => null);
+      if (!current()) return;
+      const earlier = Index.prepareThread(result?.messages), index = indexOfAnchor(earlier);
+      if (index >= 0 && (result.complete || index >= state.prefix.length)) {
+        state.prefix = earlier.slice(0, index);
+        thread = model ? state.prefix.concat(liveThread) : earlier;
+      }
+      state.stage = index >= 0 && result.complete ? 'complete' : 'partial';
+      if (state.stage === 'partial' && state.attempts < 3) state.timer = setTimeout(read, state.attempts === 1 ? 3000 : 15000);
+      scheduleScan(0);
+    }
+    // Give the model snapshot priority to avoid fetching twice on initial mount.
+    state.retry = () => {
+      if (state.stage !== 'partial') return;
+      clearTimeout(state.timer);
+      state.stage = 'loading'; state.attempts = 0;
+      state.timer = setTimeout(read, 0);
+    };
+    state.timer = setTimeout(read, model ? 0 : 550);
   }
   function queueThreadRead() {
     if (threadTimer || sitePlatform() !== 'chatgpt' || !/(?:^|\/)c\/[^/?]+$/.test(route)) return;
     threadTimer = setTimeout(() => {
       threadTimer = 0;
-      if (destroyed || !settings.enabled || document.hidden || route !== C.routeFromURL(location.href)) return;
+      if (destroyed || !settings.enabled || route !== C.routeFromURL(location.href)) return;
       const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
       const deadline = Date.now() + 2400;
       threadRequest = {id, route, deadline};
@@ -350,11 +420,12 @@
     threadRevision = m.revision;
     const signature = indexed.map(item => [item.signature, item.truncated, ...item.aliases, ...item.navigationKeys].join('|')).join('\n');
     if (signature === threadSignature) return;
-    thread = indexed; threadSignature = signature;
+    liveThread = indexed; threadSignature = signature;
+    if (!historyRead) thread = indexed;
     scheduleScan(0);
   }
   function scheduleScan(delay = 260) {
-    if (destroyed || scanTimer || !settings.enabled || document.hidden) return;
+    if (destroyed || scanTimer || !settings.enabled || (document.hidden && !/(?:^|\/)c\/[\w-]+$/.test(route))) return;
     scanTimer = setTimeout(() => { scanTimer = 0; scanNow(); }, delay);
   }
   function scanNow() {
@@ -366,6 +437,8 @@
     try {
       const result = A.collect(settings);
       const domItems = result.items.filter(item => blocked.get(item.target) !== item.signature);
+      syncHistory(domItems);
+      if (liveThread.length && !historyRead) thread = liveThread;
       observeScrollDirection();
       const observed = loadedIndex.collect(domItems, {direction: scrollDirection});
       items = thread.length ? Index.mergeThread(thread, observed) : observed;
@@ -765,7 +838,7 @@
       case 'next': step(1); break;
       case 'first': if (filtered.length) jump(filtered[0].key); break;
       case 'last': if (filtered.length) jump(filtered.at(-1).key); break;
-      case 'rescan': scanNow(); toast('已识别 {count} 条已加载消息',{count:items.length}); break;
+      case 'rescan': historyRead?.retry?.(); scanNow(); toast('已识别 {count} 条已加载消息',{count:items.length}); break;
       case 'export-markdown': exportMarkdown(); break;
       case 'nearby-previous': pageNearby(-1); break;
       case 'nearby-next': pageNearby(1); break;
@@ -856,6 +929,7 @@
   on(window, 'scroll', event => { if (!previewGuard?.blocked && !event.composedPath().includes(host)) { observeScrollDirection(); hidePreview(); requestPositionUpdate(); scheduleScan(160); } }, {capture: true, passive: true});
   on(window, 'resize', () => { renderSignature = ''; scheduleScan(100); hidePreview(); });
   on(window, 'popstate', () => { checkRoute(); scheduleScan(80); });
+  on(window, 'online', () => { historyRead?.retry?.(); scheduleScan(0); });
   on(window, 'message', receiveThread);
   on(document, 'visibilitychange', () => { if (document.hidden) cancelNavigation('hidden'); if (!document.hidden) { checkRoute(); scheduleScan(80); } });
   on(document, 'load', event => { if (event.target instanceof HTMLImageElement) scheduleScan(100); }, true);
@@ -909,13 +983,13 @@
     return {ok: true, version: C.VERSION, language:uiLanguage, platform:sitePlatform(), platformName:siteName(), enabled: settings.enabled, loaded: items.length, users: diagnostics.users || 0,
       assistants: diagnostics.assistants || 0, visible: railItems.length, matched: filtered.length, adapter: diagnostics.adapter, theme: host.dataset.theme,
       persistentBookmarks: scope.persistent, storageError,
-      history: {stage: thread.length ? 'indexed' : 'observing', complete: false, indexed: items.length,
+      history: {stage: historyRead?.stage || (thread.length ? 'indexed' : 'observing'), complete: historyRead?.stage === 'complete', indexed: items.length,
         mounted: items.filter(m => m.target?.isConnected).length, summary: historySummary(), mode: thread.length ? 'active-branch' : 'loaded-only'},
       navigation: navigator.status(),
       refresh: refreshPosition?.status() || {stage:'inactive', reason:location.hash ? 'url-anchor' : 'not-reload', attempts:0},
       preview: previewGuard?.status(),
       diagnostics: {...diagnostics, scanCount, lastScanMs},
-      limits: [thread.length ? '已索引当前分支 · 点击节点定位' : '仅本次页面实际加载过的消息；刷新或切换会话后重新建立',
+      limits: [historyNote(),
         '点击已加载节点时按需自动翻页定位；失败提示重试，不弹缓存正文', '每条正文最多120000字符；超出总缓存预算时仅保留摘要与节点'].map(key=>t(key)),
       // Deliberately no URL, conversation IDs, message IDs, search query or message text.
       panelOpen};
@@ -924,7 +998,7 @@
     if (sender.id !== chrome.runtime.id || destroyed || !message?.type?.startsWith('GTN_')) return;
     if (message.type === 'GTN_STATUS') { respond(getStatus()); return; }
     if (message.type === 'GTN_RESET_INDEX') { navigator.reset(); navigationNotice.hidden = true; returnHistory.length = 0; expandedOutlines.clear(); nearbyKey = ''; returnButton.disabled = true; loadedIndex.reset(); resetThread(); items = []; renderSignature = ''; scanNow(); respond(getStatus()); return; }
-    if (message.type === 'GTN_RESCAN') { scanNow(); respond(getStatus()); return; }
+    if (message.type === 'GTN_RESCAN') { historyRead?.retry?.(); scanNow(); respond(getStatus()); return; }
     if (message.type === 'GTN_OPEN') { openPanel(true, true); respond({ok: true}); return; }
     if (message.type === 'GTN_STEP') { step(message.delta === -1 ? -1 : 1); respond({ok: true}); }
   }
