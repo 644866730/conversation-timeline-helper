@@ -8,12 +8,19 @@
 
 [产品网站](https://644866730.github.io/conversation-timeline-helper/) · [隐私政策](https://644866730.github.io/conversation-timeline-helper/privacy.html) · [English privacy policy](https://644866730.github.io/conversation-timeline-helper/privacy-en.html) · [使用帮助](https://644866730.github.io/conversation-timeline-helper/support.html) · [问题反馈](https://github.com/644866730/conversation-timeline-helper/issues)
 
-## 近期更新
+## 版本记录
 
-- 打开或切换对话即可后台加载历史节点、搜索早期提问；目录会显示加载状态。
-- 品牌图标采用紫罗兰渐变的交叠对话气泡。
-- 刷新 ChatGPT 后定位到最新一轮，包括页面已显示的思考或生成状态。
-- 近距离跳转采用可中断的短过渡。远距离优先使用网页已有的节点坐标。
+| 版本 | 主要变化 |
+| --- | --- |
+| [1.10.0](https://github.com/644866730/conversation-timeline-helper/releases/tag/v1.10.0) | 打开或切换 ChatGPT 对话时，时间轴在后台加载当前分支的历史。加载期间保留阅读位置，目录会标明仅载入部分历史的情况。 |
+| 1.9.3 | 更换紫罗兰色对话气泡图标，并在项目首页加入 Chrome 网上应用店安装入口。 |
+| 1.9.2 | 调整工具栏图标，提高小尺寸下的辨识度，统一目录和设置页的图标样式。 |
+| 1.9.1 | 点击远处节点时优先使用网页已有的消息坐标，近距离跳转支持中途打断。 |
+| 1.9.0 | ChatGPT 时间轴可索引当前分支中尚未显示的提问和回复，支持搜索早期提问。 |
+| 1.8.6 | 刷新 ChatGPT 可定位到最新一轮，包括正在思考或生成的回复。 |
+| 1.8.5 | 修复长对话刷新时停在首批消息末尾的问题，手动滚动会立即结束自动定位。 |
+
+[完整更新日志（从 1.0.0 起）](extension/CHANGELOG.md) · [GitHub Releases](https://github.com/644866730/conversation-timeline-helper/releases)
 
 ## 功能
 
