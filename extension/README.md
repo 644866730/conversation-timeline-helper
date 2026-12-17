@@ -1,12 +1,20 @@
-# Conversation Timeline 对话时间线 : GPT/Gemini · 1.11.2
+# Conversation Timeline 对话时间线 : GPT/Gemini · 1.12.1
 
-**[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
+**[从 Microsoft Edge 扩展商店安装](https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme)** · **[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
 
 适用于 ChatGPT 与 Gemini 网页版的非官方对话导航扩展。支持 `chatgpt.com`、`chat.openai.com` 和 `gemini.google.com`。时间轴固定高度，顶部是索引中的最早消息，底部是最新消息。较早节点会随消息数量增加逐渐压密。
 
 打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。点击旧节点时，扩展通过网页原生滚动或分页定位原消息。遇到无法识别的网页版本时，时间轴随实际挂载的消息更新。
 
 ChatGPT 近距离跳转使用短过渡，滚轮、触摸或阅读按键可立即接管。远距离跳转优先按当前虚拟列表的坐标直达目标。启用系统的减少动态效果后，近距离跳转也会直接到达。
+
+## 1.12.1 新对话、重复提问与代码块
+
+修复 Gemini 发送提问时的重复收录，以及 ChatGPT 新对话和侧栏切换后的分支识别与定位。ChatGPT 重新计算列表高度时，跳转到首条消息或章节后会复核落点。两站均可在目录中搜索回复里的代码，导出时保留代码正文和语言。详见[双平台实测记录](docs/LIVE_AUDIT.md)。
+
+## 1.12.0 商店更新提醒
+
+从 1.12.0 起，商店版在浏览器确认当前安装可以更新后，才会在消息目录和设置页显示提醒。两家商店分开判断。点击「查看更新方法」可查看安装来源、已安装版本、可用版本和操作步骤。「稍后提醒」仅对这次更新延后 24 小时。解压加载版不显示商店提醒。详见[更新提醒说明](docs/UPDATE_REMINDERS.md)。
 
 ## 1.11.2 重复消息、收藏和搜索
 
@@ -99,7 +107,7 @@ ChatGPT 和 Gemini 的提问带有引用、文件或图片时，优先使用用�
 
 ## 隐私与许可
 
-已读取的正文保留在对话标签页内存中。选择 PDF 后，扩展将所选内容交给本地预览页排版。本地存储仅保存设置及收藏指纹、收藏时间。会话路径和必要交互仅用于本地导航。详见 PRIVACY.md。
+已读取的正文保留在对话标签页内存中。选择 PDF 后，扩展将所选内容交给本地预览页排版。本地存储保存设置、收藏指纹、收藏时间和更新提醒状态。会话路径和必要交互仅用于本地导航。详见 PRIVACY.md。
 
 部分样式源自 Reborn14 的 MIT 项目；保留 LICENSE、THIRD_PARTY_NOTICES.md 与 vendor/reborn14/LICENSE。本项目不是 OpenAI、Google 或 Reborn14 官方版本。
 

@@ -1,4 +1,4 @@
-# 对话时间线 · v1.11.2
+# 对话时间线 · v1.12.1
 
 **Conversation Timeline** 为 ChatGPT 与 Gemini 网页提供时间轴、消息搜索、收藏和章节导航，适用于 Microsoft Edge 和 Chrome。
 
@@ -12,6 +12,8 @@
 
 | 版本 | 主要变化 |
 | --- | --- |
+| [1.12.1](extension/docs/LIVE_AUDIT.md) | 修复 Gemini 发送时的重复条目、ChatGPT 新会话识别与定位，以及代码块搜索和导出。 |
+| [1.12.0](extension/docs/UPDATE_REMINDERS.md) | 按实际安装来源提醒可用更新，提供当前浏览器的更新方法，也可延后 24 小时。 |
 | [1.11.2](extension/docs/FUNCTION_AUDIT.md) | 修复重复提问和延迟分配编号时的定位与收藏问题，改进多语言搜索、图片对话性能和小窗口布局。 |
 | [1.11.1](extension/docs/POSITION_FIX.md) | 修复首条提问遗漏、连续跳转回弹和 Gemini 历史补载后的定位偏移。 |
 | 1.11.0 | 已读取的长回复、分段正文和来源链接可完整导出。整段问答和筛选结果均支持 Markdown 与 PDF。 |
@@ -56,7 +58,9 @@
 
 ## 安装源码版本
 
-当前源码版本为 **1.11.2**，最低 Chromium 版本为 **120**。本次更新修复了消息定位与收藏错位，改进了图片对话的搜索和小窗口布局。商店可安装的版本以各自商店页面为准。
+当前源码版本为 **1.12.1**，最低 Chromium 版本为 **120**。商店版本以对应浏览器实际提供的更新为准。
+
+从 1.12.0 起，商店版在浏览器确认当前安装可以更新后，才会在消息目录和设置页显示提醒。两家商店分开判断。点击「查看更新方法」可查看安装来源、已安装版本、可用版本和操作步骤。「稍后提醒」仅对这次更新延后 24 小时。解压加载版不显示商店提醒。
 
 1. 使用 **Code → Download ZIP** 并解压，或克隆本仓库。
 2. 在 Edge 打开 `edge://extensions/`，或在 Chrome 打开 `chrome://extensions/`，开启开发者模式。
@@ -75,7 +79,7 @@ git clone https://github.com/644866730/conversation-timeline-helper.git
 
 内容脚本仅访问上述三个域名，唯一显式 API 权限是 `storage`。
 
-对话标签页在内存中保存已读取的正文、搜索词和阅读锚点。PDF 预览页按用户选择在本地排版所选消息。持久存储只保存设置、收藏匹配指纹和收藏时间，不保存正文、搜索词或完整会话 URL，不用 `chrome.storage.sync`。指纹不是加密或匿名保证。
+对话标签页在内存中保存已读取的正文、搜索词和阅读锚点。PDF 预览页按用户选择在本地排版所选消息。持久存储保存设置、收藏匹配指纹、收藏时间和更新提醒状态，不保存正文、搜索词或完整会话 URL，不用 `chrome.storage.sync`。指纹不是加密或匿名保证。
 
 扩展不向开发者发送聊天或使用数据，没有遥测、广告分析或远程可执行代码。打开或切换受支持的 ChatGPT 对话时，扩展使用浏览器现有的登录状态，在后台读取同一站点的当前对话网页。请求包含当前会话路径及用于定位的消息标识。扩展在当前标签页内核对会话和分支，按需读取更早的记录。关闭时间轴或切换对话会取消原请求。用户主动保存 Markdown 或 PDF 时，所选消息正文会写入本地文件；导出文件由用户保存、分享和删除。详见 [完整隐私说明](extension/PRIVACY.md)。
 
@@ -121,7 +125,7 @@ python tests/user_text_browser_test.py
 python tests/export_browser_test.py
 ```
 
-1.11.2 的 169 项 Node 检查均通过。真实网站实测、模拟场景和未覆盖范围见[功能复查记录](extension/docs/FUNCTION_AUDIT.md)。
+1.12.1 的 208 项 Node 检查均通过。在已登录的 ChatGPT 和 Gemini 上共验证 98 次消息跳转，另检查了章节、搜索、收藏和导出。详见[双平台实测记录](extension/docs/LIVE_AUDIT.md)和[更新提醒说明](extension/docs/UPDATE_REMINDERS.md)。
 
 v1.8.0 验证基线共 **300 项自动检查通过**：116 项 Node 检查、66 项基础浏览器场景、24 项已加载索引、25 项导航、27 项预览保护、24 项 Gemini 和 18 项国际化。浏览器结果来自真实 Chromium 渲染下的本地 DOM/Chrome API 模拟，不能视为原生 Edge 安装、跨浏览器重启持久化或所有真实账号灰度界面验收。以上是 v1.8.0 的验证基线，不代表 v1.8.1 已重新完成全部场景回归。基线说明见 [语言支持与验证记录](extension/docs/LANGUAGE_SUPPORT.md) 与 [兼容性边界](extension/docs/COMPATIBILITY.md)；历史版本报告保留在 `extension/docs/`，不代表当前版本的额外验收。
 
@@ -131,10 +135,10 @@ v1.8.0 验证基线共 **300 项自动检查通过**：116 项 Node 检查、66 
 
 ```sh
 # 商店上传包：manifest.json 在 ZIP 根目录，仅运行与许可文件
-python tools/package_store.py --output ../dist/Conversation-Timeline-v1.11.2-store-upload.zip
+python tools/package_store.py --output ../dist/Conversation-Timeline-v1.12.1-store-upload.zip
 
 # 完整工程包：含源码、测试、演示与开发文档
-python tools/package.py --output ../dist/Conversation-Timeline-v1.11.2-source.zip
+python tools/package.py --output ../dist/Conversation-Timeline-v1.12.1-source.zip
 ```
 
 不要把整个仓库 ZIP 或带顶层目录的源码包作为商店上传包。网站页面和内置隐私披露应保持一致；商店分发、审核与更新由对应平台处理。

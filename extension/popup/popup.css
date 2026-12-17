@@ -101,4 +101,12 @@ html[data-view=page]{width:100%;min-width:0;background:var(--canvas)}
 html[data-view=page] body{width:min(480px,calc(100% - 32px));min-width:0;margin:32px auto;height:min(820px,calc(100dvh - 64px));min-height:592px;border:1px solid var(--line);border-radius:16px;background:var(--canvas);box-shadow:var(--shadow)}
 html[data-view=page] .notice{left:50%;right:auto;transform:translateX(-50%);width:min(440px,calc(100% - 48px));bottom:44px}
 @media(max-width:440px){html[data-view=page] body{margin:12px auto;width:calc(100% - 24px);height:calc(100dvh - 24px)}html[data-view=page] .header{gap:8px;padding:16px 12px}html[data-view=page] .header img{width:32px;height:32px;flex-basis:32px}html[data-view=page] .header h1{font-size:15px;flex-wrap:wrap;gap:4px}html[data-view=page] .tabs{margin-inline:12px}html[data-view=page] .tabs button{padding-inline:8px;min-width:0}html[data-view=page] .saved{font-size:11px}html[data-view=page] main{padding-inline:12px}html[data-view=page] .footer{font-size:11px;padding-inline:12px}html[data-view=page] .footer>span:last-child{display:none}html[data-view=page] .setting-row{gap:8px}html[data-view=page] .setting-row select{max-width:132px}html[data-view=page] .metric-detail{font-size:11px}html[data-view=page] .status-actions{flex-wrap:wrap}}
+/* Long translations must not widen the settings grid or push the reminder off screen. */
+@media(max-width:440px){
+  html[data-view=page] body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+  html[data-view=page] .header h1 span{white-space:normal;overflow-wrap:anywhere}
+  html[data-view=page] .tabs{flex-wrap:wrap;min-height:32px}
+  html[data-view=page] .tabs button{white-space:normal;line-height:1.4}
+  html[data-view=page] .footer{min-height:32px}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

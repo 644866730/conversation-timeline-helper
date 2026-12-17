@@ -30,6 +30,31 @@
   --timeline-bar-bg: var(--surface); --timeline-tooltip-bg: var(--bg);
   --timeline-tooltip-text: var(--ink); --timeline-tooltip-border: var(--line);
 }
+/* The same reminder is used in the outline and both extension settings views. */
+.update-card {
+  margin: 0 0 12px; padding: 12px; min-width: 0; border-radius: 12px;
+  background: var(--tint); color: var(--ink); font: 13px/1.5 var(--font);
+  overflow-wrap: anywhere; text-align: left;
+}
+.update-card[hidden] { display: none !important; }
+.update-heading { display: flex; align-items: flex-start; gap: 8px; }
+.update-bell { flex: none; font-size: 15px; line-height: 20px; }
+.update-message { font-weight: 550; text-wrap: balance; }
+.update-actions { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: 9px; }
+.update-actions button {
+  border-radius: 8px; min-height: 30px; max-width: 100%; padding: 5px 10px;
+  font-size: 12px; line-height: 1.4; font-weight: 600; white-space: normal;
+  overflow-wrap: anywhere; color: var(--accent); background: transparent;
+}
+.update-actions .update-how { color: var(--on-accent); background: var(--accent); }
+.update-actions .update-how:hover { background: var(--accent-hover); }
+.update-actions .update-later:hover { background: var(--bg); }
+.update-guide { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--mint); font-size: 12px; }
+.update-versions { display: block; color: var(--accent); font-weight: 600; }
+.update-card p { margin: 5px 0 0; font-size: 12px; line-height: 1.55; }
+.update-card .update-manual { user-select: text; cursor: text; }
+.update-card .update-error { color: var(--danger); }
+@media (pointer:coarse) { .update-actions button { min-height: 40px; } }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;

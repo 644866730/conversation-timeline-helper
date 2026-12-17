@@ -1,8 +1,11 @@
-Conversation Timeline 对话时间线 : GPT/Gemini v1.11.2
+Conversation Timeline 对话时间线 : GPT/Gemini v1.12.1
 
 一、首次安装
 
 Chrome 网上应用店：https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc
+Microsoft Edge 加载项：https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme
+
+从 1.12.0 起，安装商店版后，浏览器确认有可用的后续版本时，消息目录和设置页会显示更新提醒。点击“查看更新方法”可查看版本和当前浏览器的更新步骤。“稍后提醒”会将该版本的提醒延后 24 小时。解压加载版不显示商店更新提醒。
 
 无需编译、API Key 或后端服务，安装不需要 Node.js 或 Python。
 解压运行包，在 Edge 打开 edge://extensions/，或在 Chrome 打开 chrome://extensions/，启用“开发者模式”，点击“加载已解压的扩展程序”。
@@ -18,7 +21,7 @@ v1.8.2：默认只显示自己的提问；可在目录的范围选择或设置�
 2. 在原扩展目录更新文件；如曾填写发布者、支持联系方式或个人元数据，请先备份并保留你的有效配置。
 3. 在扩展管理页点击“重新加载”，刷新 ChatGPT 和 Gemini 已打开的标签页。
 4. 1.7.0 新增 Gemini 站点访问；如果浏览器显示新增站点访问确认，请按实际浏览器提示处理。
-5. 确认设置页版本为 v1.11.2，只启用一个版本。不同扩展 ID 的本地存储不自动迁移，必要时导入收藏备份。
+5. 确认设置页版本为 v1.12.1，只启用一个版本。不同扩展 ID 的本地存储不自动迁移，必要时导入收藏备份。
 
 收藏备份格式仍为 v1，既有 ChatGPT 收藏键保持兼容，Gemini 收藏使用独立的平台作用域。
 同一扩展内的显示、主题、语言和快捷键设置共用。没有稳定会话 ID 的页面只保留临时收藏。

@@ -200,6 +200,17 @@
           reserved.set(prior.key, raw.target);
         }
       }
+      // Gemini replaces the entire optimistic last prompt (including its
+      // wrapper) after the server assigns the turn ID. Require the same
+      // preceding anchor and exact body. Equal text elsewhere is insufficient.
+      // A response-container shell usually appears in the same render as
+      // user-query, before model-response and the server turn ID exist.
+      const lastRow = remembered.at(-1);
+      const shell = lastRow?.role === 'assistant' && !lastRow.native && pendingText(lastRow) &&
+        ['gemini-assistant-fallback','gemini-assistant'].includes(lastRow.source) ? lastRow : null;
+      const tail = remembered.at(shell ? -2 : -1), anchor = remembered.at(shell ? -3 : -2);
+      const outgoing = tail?.role === 'user' && !tail.native && tail.source === 'gemini-user' &&
+        !tail.placeholder && !tail.truncated && tail.text && !reserved.has(tail.key) ? tail : null;
       for (const raw of domItems) {
         const d = {...raw, aliases: [...(raw.aliases || [])]};
         const previous = d.target && byTarget.get(d.target);
@@ -231,6 +242,21 @@
             promoted.set(previous.key, d.key);
             d.aliases.push(previous.key, ...(known.get(previous.key).aliases || []));
           }
+        }
+        if (outgoing && d.source === 'gemini-user' && d.role === 'user' && d.native &&
+            d.key.startsWith('gemini-turn:') && !known.has(d.key) && !d.truncated && !d.placeholder &&
+            d.text === outgoing.text && !live.has(outgoing.key) && !promoted.has(outgoing.key) &&
+            (anchor ? anchor.native && incoming.at(-1)?.key === anchor.key : !incoming.length)) {
+          promoted.set(outgoing.key,d.key);
+          d.aliases.push(outgoing.key,...(outgoing.aliases || []));
+        }
+        // Transfer a pending reply only within the same confirmed pair.
+        if (shell && tail?.role === 'user' && d.role === 'assistant' && d.native &&
+            d.key.startsWith('gemini-turn:') && !known.has(d.key) && !live.has(shell.key) &&
+            !promoted.has(shell.key) && incoming.at(-1)?.key === (promoted.get(tail.key) || tail.key) &&
+            d.key === incoming.at(-1)?.key.replace(/:user$/, ':assistant')) {
+          promoted.set(shell.key,d.key);
+          d.aliases.push(shell.key,...(shell.aliases || []));
         }
         if (live.has(d.key)) continue;
         const last = known.get(d.key);

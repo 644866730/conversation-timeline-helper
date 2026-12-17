@@ -31,9 +31,18 @@ def fixture(platform):
       <aside><blockquote>附加说明</blockquote></aside><model-thoughts>HIDDEN-THOUGHT</model-thoughts>
       <div role="toolbar"><button>COPY-CONTROL</button></div><div hidden>HIDDEN-BRANCH</div>
       <div class="markdown"><p>LONG-START</p><p>""" + REPEATED + "</p><p>LONG-END</p></div>"
+    # Match the current sites. The editor's draft is never the reply's copy payload.
     if platform == "gemini":
+        answer += """<code-block><div class="code-block-decoration">JavaScript</div>
+          <pre><code class="code-container language-javascript">const ready = true;
+console.log(ready);
+</code></pre></code-block>"""
         markup = f'<chat-window><div class="conversation-container" id="r1"><user-query>{question}</user-query><model-response id="reply">{answer}</model-response></div></chat-window>'
     else:
+        answer += """<div data-chatgpt-copy-code="const ready = true;&#10;console.log(ready);">
+          <div data-code-block="true" data-markdown-copy="code-block" data-language="javascript">
+            <div>JavaScript</div><div class="cm-content" contenteditable="true">UNSAVED_EDITOR_DRAFT</div>
+          </div></div>"""
         markup = f'<article data-turn="user" data-message-id="u1">{question}</article><article data-turn="assistant" data-message-id="a1" id="reply">{answer}</article>'
     return ("""<!doctype html><meta charset="utf-8"><style>main,chat-window,model-response,user-query{display:block}
       main{width:720px;margin:auto}td,th{padding:6px}</style><main>""" + markup + """</main>
@@ -86,6 +95,8 @@ def run(context, platform, output, pdf_python):
     md = read_markdown(page,host,'export-markdown')
     check_order(md,[PROMPT,'## 回复 1',*MARKERS])
     assert REPEATED.strip() in md and md.count('ANSWER-START') == 1
+    assert md.count('```javascript\nconst ready = true;\nconsole.log(ready);\n```') == 1
+    assert 'UNSAVED_EDITOR_DRAFT' not in md and '\nJavaScript\n' not in md
     assert '```python\ncode_head()\n    code_tail()\n```' in md and '| Baseline | 42 |' in md
     assert r'$x_{i} + y$' in md and '](<data:image/png;base64,' in md
     assert 'data:image/svg+xml,' in md and '![原始图表](<https://images.example.test/chart.png>)' in md
@@ -99,6 +110,7 @@ def run(context, platform, output, pdf_python):
     expect(preview.locator('.role')).to_have_text(['提问 1','回复 1'])
     check_order(preview.locator('main').inner_text(),[PROMPT,*MARKERS])
     assert preview.locator('pre').first.text_content() == 'code_head()\n    code_tail()'
+    assert preview.locator('pre').last.text_content() == 'const ready = true;\nconsole.log(ready);'
     assert preview.get_by_alt_text('图示').evaluate('(img)=>img.naturalWidth') == 96
     assert preview.get_by_alt_text('矢量图').evaluate('(img)=>img.naturalWidth') == 160
     expect(preview.locator('img[src^=http]')).to_have_count(0)

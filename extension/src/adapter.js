@@ -219,6 +219,22 @@
       if (node.matches('button,[role="button"]') && !replyControl && !(role === 'user' && (marked || node.querySelector(USER_BODY) ||
           (inBody && node.matches('[role="button"]:not(button):not([aria-label]):not([title])'))))) return null;
       if (node.getAttribute('aria-hidden') === 'true' && !(includeVisualCopy || inBody || marked || node.querySelector(bodySelector))) return null;
+      // ChatGPT renders code in a virtual, editable CodeMirror view. Read the
+      // reply's own copy payload once, never the editor or its unsaved changes.
+      if (role === 'assistant' && node.matches('[data-code-block="true"],[data-markdown-copy="code-block"]')) {
+        const owner = node.closest('[data-chatgpt-copy-code]');
+        const source = owner && element.contains(owner) && owner.getAttribute('data-chatgpt-copy-code');
+        if (source) {
+          const pre = copyDocument.createElement('pre'), code = copyDocument.createElement('code');
+          const language = node.getAttribute('data-language') || '';
+          if (/^[\w+-]{1,40}$/.test(language)) code.className = 'language-' + language;
+          code.textContent = source;
+          pre.append(code);
+          return pre;
+        }
+      }
+      if (role === 'assistant' && node.matches('code-block .code-block-decoration') &&
+          node.closest('code-block')?.querySelector('pre code')) return null;
       if (node.localName === 'svg') {
         if (role !== 'assistant' || node.getAttribute('aria-hidden') === 'true') return null;
         return diagramImage(node);
@@ -342,7 +358,7 @@
       if (tag === 'pre') {
         const text = codeText(node).replace(/\r\n/g,'\n'), ticks = fence(text);
         const language = (node.querySelector('code')?.className || node.className || '').match(/(?:^|\s)language-([\w+-]+)/)?.[1] || '';
-        return '\n\n' + ticks + language + '\n' + text + '\n' + ticks + '\n\n';
+        return '\n\n' + ticks + language + '\n' + text + (text.endsWith('\n') ? '' : '\n') + ticks + '\n\n';
       }
       if (node.hasAttribute('data-gtn-math')) {
         return node.getAttribute('data-gtn-math') === 'block' ? '\n\n$$\n' + node.textContent + '\n$$\n\n' : '$' + node.textContent + '$';

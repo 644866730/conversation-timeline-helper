@@ -302,6 +302,31 @@ button svg{flex:none}
   --timeline-bar-bg: var(--surface); --timeline-tooltip-bg: var(--bg);
   --timeline-tooltip-text: var(--ink); --timeline-tooltip-border: var(--line);
 }
+/* The same reminder is used in the outline and both extension settings views. */
+.update-card {
+  margin: 0 0 12px; padding: 12px; min-width: 0; border-radius: 12px;
+  background: var(--tint); color: var(--ink); font: 13px/1.5 var(--font);
+  overflow-wrap: anywhere; text-align: left;
+}
+.update-card[hidden] { display: none !important; }
+.update-heading { display: flex; align-items: flex-start; gap: 8px; }
+.update-bell { flex: none; font-size: 15px; line-height: 20px; }
+.update-message { font-weight: 550; text-wrap: balance; }
+.update-actions { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: 9px; }
+.update-actions button {
+  border-radius: 8px; min-height: 30px; max-width: 100%; padding: 5px 10px;
+  font-size: 12px; line-height: 1.4; font-weight: 600; white-space: normal;
+  overflow-wrap: anywhere; color: var(--accent); background: transparent;
+}
+.update-actions .update-how { color: var(--on-accent); background: var(--accent); }
+.update-actions .update-how:hover { background: var(--accent-hover); }
+.update-actions .update-later:hover { background: var(--bg); }
+.update-guide { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--mint); font-size: 12px; }
+.update-versions { display: block; color: var(--accent); font-weight: 600; }
+.update-card p { margin: 5px 0 0; font-size: 12px; line-height: 1.55; }
+.update-card .update-manual { user-select: text; cursor: text; }
+.update-card .update-error { color: var(--danger); }
+@media (pointer:coarse) { .update-actions button { min-height: 40px; } }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]):not([data-theme="dark"]) {
     color-scheme: dark;
@@ -320,6 +345,9 @@ button svg{flex:none}
 .icon-button[aria-pressed="true"],.icon-button.is-open{color:var(--accent);background:var(--tint)}
 .directory-launcher{position:fixed;right:5px;top:72px;display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;width:44px;height:44px;font-size:11px;line-height:1.3;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--accent);pointer-events:auto;box-shadow:0 3px 12px #203b400a;transition:background-color .2s,color .2s}
 .directory-launcher svg{width:16px;height:16px}
+.directory-launcher[data-update][aria-expanded="false"]::after{content:"";position:absolute;top:-3px;right:-2px;width:11px;height:11px;border:2px solid var(--bg);border-radius:50%;background:var(--gold)}
+.panel>.update-card{margin-inline:20px}
+@media(max-width:600px),(max-height:730px){.panel>.update-card{margin:0 12px 8px;padding:9px 10px}.panel .update-actions{margin-top:6px;gap:4px}.panel .update-heading{gap:6px}}
 .directory-launcher:hover,.directory-launcher[aria-expanded="true"]{background:var(--accent);color:var(--on-accent)}
 :host([data-side="left"]) .directory-launcher{right:auto;left:5px}
 .panel{position:fixed;right:60px;top:50vh;transform:translateY(-50%);width:min(368px,calc(100vw - 76px));height:min(720px,calc(100dvh - 32px));background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);pointer-events:auto;display:flex;flex-direction:column;overflow:hidden}

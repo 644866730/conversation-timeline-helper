@@ -70,7 +70,10 @@
     return null;
   }
   function seek(m) {
-    const main=document.querySelector('main, [role="main"], #thread');
+    // ChatGPT may cache the previous main before the current one in DOM order.
+    const main=Array.from(document.querySelectorAll('main, [role="main"], #thread')).find(node =>
+      !node.closest('[hidden], [inert], [aria-hidden="true"], [role="dialog"]') &&
+      node.checkVisibility({checkVisibilityCSS:true,contentVisibilityAuto:false}));
     if(!main)return{accepted:false,reason:'no-main'};
     const virtual = virtualOffset(main, m.keys);
     if (virtual) return virtual;

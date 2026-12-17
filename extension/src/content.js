@@ -113,6 +113,7 @@
   historyLine.append(historyLabel);
   footer.append(readingActions, footerActions, exportActions, diagnosticsBox, footnote);
   panel.append(panelHeader, historyLine, searchWrap, filterRow, nearbyBar, list, footer);
+  const updateNotice = globalThis.GTNextUpdateNotice?.mount({before:historyLine,t,launcher,focusAfter:()=>search});
   const navigationNotice = el('div','navigation-notice'); navigationNotice.hidden = true;
   navigationNotice.setAttribute('role','status'); navigationNotice.setAttribute('aria-live','polite');
   const navigationLabel = el('span','navigation-label');
@@ -233,6 +234,7 @@
   function applyLanguage() {
     uiLanguage = I.resolve(settings.language);
     host.lang = uiLanguage;
+    updateNotice?.sync(data,settings.enabled);
     widget.setAttribute('aria-label',t('{site} 对话时间轴',{site:siteName()}));
     const texts = [[launcher.querySelector('span'),'目录'],[title,'对话导航'],[starFilter.querySelector('span'),'收藏'],
       [nearbyExit,'退出附近'],[returnButton.querySelector('span'),'返回阅读处'],[firstButton.querySelector('span'),'首条'],
@@ -283,7 +285,11 @@
     if (open) refreshPosition?.cancel('directory-opened');
     if (previewGuard?.check()) return;
     panelOpen = open; updateVisibility();
-    if (open) { panel.classList.add('is-entering'); render(); if (focusSearch) search.focus({preventScroll: true}); }
+    if (open) {
+      panel.classList.add('is-entering'); render();
+      if (focusSearch) search.focus({preventScroll: true});
+      void updateNotice?.refresh(true);
+    }
     else { hidePreview(); if (shadow.activeElement && panel.contains(shadow.activeElement)) launcher.focus({preventScroll: true}); }
   }
   async function saveSetting(key, value) {
@@ -1091,7 +1097,7 @@
     if (changes.length) { A.invalidateTextCache(changes); checkRoute(); scheduleScan(); }
   });
   observer.observe(document.documentElement, {subtree: true, childList: true, characterData: true, attributes: true,
-    attributeFilter: ['data-message-author-role', 'data-message-role', 'data-message-id', 'data-turn-key', 'data-turn', 'data-content-search-unit-key', 'data-chatgpt-search-unit-key', 'data-chatgpt-selection-message-id', 'data-chatgpt-search-message-ids', 'data-user-message-bubble', 'data-user-message-copy', 'data-assistant-markdown-root', 'data-response-body', 'data-response-id', 'data-testid', 'id', 'class', 'style', 'role', 'hidden', 'aria-hidden', 'inert', 'src', 'srcset', 'href', 'alt', 'title', 'aria-label', 'data-math', 'data-formula', 'data-url']});
+    attributeFilter: ['data-message-author-role', 'data-message-role', 'data-message-id', 'data-turn-key', 'data-turn', 'data-content-search-unit-key', 'data-chatgpt-search-unit-key', 'data-chatgpt-selection-message-id', 'data-chatgpt-search-message-ids', 'data-user-message-bubble', 'data-user-message-copy', 'data-assistant-markdown-root', 'data-response-body', 'data-response-id', 'data-testid', 'id', 'class', 'style', 'role', 'hidden', 'aria-hidden', 'inert', 'src', 'srcset', 'href', 'alt', 'title', 'aria-label', 'data-math', 'data-formula', 'data-url', 'data-chatgpt-copy-code', 'data-code-block', 'data-language']});
   const themeObserver = new MutationObserver(updateTheme);
   themeObserver.observe(document.documentElement, {attributes: true, attributeFilter: ['class', 'data-theme', 'data-color-mode', 'style']});
   if (document.body) themeObserver.observe(document.body, {attributes: true, attributeFilter: ['class', 'data-theme', 'data-color-mode', 'style']});
@@ -1107,6 +1113,9 @@
       if (key.startsWith(C.STAR_PREFIX)) changedStars = true;
     }
     if (changedStars) starRevision++;
+    if (updateNotice && (changes[GTNextUpdates.AVAILABLE] || changes[GTNextUpdates.LATER])) {
+      updateNotice.sync(data,settings.enabled,!!changes[GTNextUpdates.AVAILABLE]);
+    }
     if (changedSettings) {
       settings = C.settingsFromStorage(data);
       if (!settings.enabled) {
@@ -1155,6 +1164,7 @@
   chrome.runtime.onMessage.addListener(messageListener);
   function destroy() {
     refreshPosition?.cancel('destroyed');
+    updateNotice?.destroy();
     destroyed = true; activity++; previewGuard?.destroy(); navigator.destroy(); loadedIndex.reset(); resetThread(); observer.disconnect(); themeObserver.disconnect(); resizeObserver.disconnect();
     clearInterval(routeTimer); clearTimeout(scanTimer); clearTimeout(toastTimer); cancelPress(); hidePreview();
     cancelAnimationFrame(frame); cancelAnimationFrame(ringFrame); listeners.forEach(remove => remove());

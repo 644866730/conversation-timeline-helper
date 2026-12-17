@@ -19,7 +19,7 @@ def build(root:Path,target:Path)->dict:
     if m.get('permissions')!=['storage']: raise ValueError('Permissions changed; re-audit policy and update this allowlist deliberately')
     if not 0<len(m.get('description',''))<=132: raise ValueError('Description must contain 1–132 characters')
     assets=list(m.get('icons',{}).values())+list(m.get('action',{}).get('default_icon',{}).values())
-    assets += [m['action']['default_popup'],m['options_ui']['page'],m['background']['service_worker'],'print/index.html']
+    assets += [m['action']['default_popup'],m['options_ui']['page'],m['background']['service_worker'],'print/open.js','print/index.html','src/update-core.js']
     for c in m['content_scripts']:assets+=c.get('js',[])+c.get('css',[])
     names=set(FIXED)
     for directory,extensions in TREES.items():

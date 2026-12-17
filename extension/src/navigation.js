@@ -65,6 +65,7 @@
     }
     function viewport(root) { return A.isDocumentScroller(root) ? innerHeight : root.clientHeight; }
     const clearance = root => Math.max(20, 84 - A.viewportTop(root));
+    const virtualChat = root => root.matches?.('.thread-scroll-container') && !!root.querySelector('[data-virtualized-turn]');
     function land(t, root, top) {
       const start = A.scrollTop(root), distance = top - start;
       if (Math.abs(distance) <= 1) return true;
@@ -81,7 +82,13 @@
           return true;
         });
       }
-      if (t.method !== 'direct' || !hooks.motion?.() || Math.abs(distance) < 24 || Math.abs(distance) > viewport(root) * 1.25) {
+      // A mounted target can still trigger a window change. ChatGPT rolls
+      // back intermediate frames as it sizes the newly mounted turns. Never
+      // override an unexpected scroll: avoid that animation in the first place.
+      const edge = hooks.items().at(distance > 0 ? -1 : 0);
+      const virtualBoundary = !edge?.target?.isConnected && virtualChat(root);
+      if (t.anchor || virtualBoundary || t.method !== 'direct' || !hooks.motion?.() ||
+          Math.abs(distance) < 24 || Math.abs(distance) > viewport(root) * 1.25) {
         scroll(root, top);
         return true;
       }
@@ -128,6 +135,16 @@
     }
     const sameFrame = (a,b) => Array.isArray(b) && b.length===a.length && a.every((n,i) => Number.isFinite(b[i]) && Math.abs(n-b[i])<=2);
     const mountedKeys = items => items.filter(item => item.target?.isConnected).map(item => item.key).join('|');
+    // Called only during the seek of an absent message. A virtual window
+    // can shrink and grow back *between* samples, adjusting scrollTop as
+    // the target mounts. Accept that shift only when the exact new target
+    // is visible in this root, then let align verify its actual position.
+    function revealed(t, root) {
+      const node = getItem(t.key)?.target;
+      if (!node?.isConnected || !virtualChat(root) || !root.contains(node)) return false;
+      const rect = node.getBoundingClientRect(), top = A.viewportTop(root);
+      return rect.bottom > rect.top && rect.bottom > top && rect.top < top + viewport(root);
+    }
     async function waitAfterMove(t,root,ms,pageBefore=null) {
       const {scrollHeight,clientHeight} = root;
       const position = A.scrollTop(root);
@@ -136,9 +153,9 @@
       // compare positions while the same coordinate system still applies.
       if (!root.isConnected || root!==A.findConversationScroller() || root.scrollHeight!==scrollHeight ||
           root.clientHeight!==clientHeight || Math.abs(A.scrollTop(root)-position)<=2) return true;
-      if (pageBefore!==null) {
+      if (pageBefore!==null || virtualChat(root)) {
         hooks.scan(); if (!valid(t)) return false;
-        if (mountedKeys(hooks.items())!==pageBefore) return true;
+        if ((pageBefore!==null && mountedKeys(hooks.items())!==pageBefore) || revealed(t,root)) return true;
       }
       // Wheel motion consumed by an earlier site handler or a continuing
       // touch gesture may move this viewport without reaching our listeners.
@@ -181,7 +198,7 @@
         hooks.scan(); if (!valid(t)) return false;
         const current = frameOf(root);
         if (root!==A.findConversationScroller() || !root.isConnected ||
-            (Math.abs(current[0]-landed[0])>2 && (!virtual || sameFrame(landed.slice(1),current.slice(1))))) {
+            (Math.abs(current[0]-landed[0])>2 && (!virtual || sameFrame(landed.slice(1),current.slice(1))) && !revealed(t,root))) {
           cancel('scroll-changed'); return false;
         }
         if (getItem(t.key)?.target?.isConnected && (!virtual || sameFrame(landed,current))) return true;

@@ -6,6 +6,9 @@
   const dirtySelectors = new Set();
   const backupErrors = ['不是有效的 对话时间轴助手 收藏备份。', '备份条目超过 20,000 条限制。', '备份中存在无效的收藏记录，未导入。'];
   const t = (key, values = {}) => I.t(key, values, settings.language || 'auto');
+  const updateNotice = globalThis.GTNextUpdateNotice?.mount({
+    before:$('general'), t, focusAfter:()=>document.querySelector('.tabs [aria-selected="true"]')
+  });
   function renderNotice() {
     if (!currentNotice) return;
     const values = {...currentNotice.values};
@@ -18,6 +21,7 @@
   }
   function translate() {
     document.documentElement.lang = I.resolve(settings.language || 'auto');
+    updateNotice?.sync(data,true);
     for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = t(node.dataset.i18n);
     for (const [dataName, attribute] of [['i18nTitle','title'],['i18nAria','aria-label'],['i18nPlaceholder','placeholder']]) {
       for (const node of document.querySelectorAll('[data-' + dataName.replace(/[A-Z]/g, char => '-' + char.toLowerCase()) + ']')) node.setAttribute(attribute, t(node.dataset[dataName]));
@@ -201,14 +205,16 @@
     if (area !== 'local') return;
     for (const [key, change] of Object.entries(changes)) { if (change.newValue === undefined) delete data[key]; else data[key] = change.newValue; }
     populate();
+    if (updateNotice && changes[GTNextUpdates.AVAILABLE]) void updateNotice.refresh();
   });
   (async () => {
-    $('version').textContent = 'v' + C.VERSION;
+    $('version').textContent = 'v' + (chrome.runtime.getManifest?.().version || C.VERSION);
     try { data = await chrome.storage.local.get(null); populate(); }
     catch { translate(); notify('无法读取扩展存储。', true); }
+    void updateNotice?.refresh(true);
     await updateStatus();
   })();
   const polling = setInterval(() => { if (!document.hidden) void updateStatus(); }, 1000);
   window.addEventListener('languagechange', () => { if (settings.language === 'auto') translate(); });
-  window.addEventListener('pagehide', () => { clearInterval(polling); clearTimeout(noticeTimer); clearTimeout(savingTimer); });
+  window.addEventListener('pagehide', () => { updateNotice?.destroy(); clearInterval(polling); clearTimeout(noticeTimer); clearTimeout(savingTimer); });
 })();

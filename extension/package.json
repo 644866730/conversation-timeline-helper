@@ -1,6 +1,6 @@
 {
   "name": "conversation-timeline-helper",
-  "version": "1.11.2",
+  "version": "1.12.1",
   "private": true,
   "description": "No-build conversation timeline browser extension. Node.js is optional for development tests only.",
   "license": "MIT",

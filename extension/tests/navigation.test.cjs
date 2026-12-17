@@ -12,6 +12,7 @@ function pageHelper({cancelable=true,offset=null}={}) {
   constructor(){super();this.parentElement=null;this.scrollTop=100;this.scrollHeight=4000;this.clientHeight=600;this.clientWidth=800;}
   contains(n){return n===main||messages.includes(n);}
   closest(){return null;}
+  checkVisibility(){return true;}
   hasAttribute(){return false;}
   getBoundingClientRect(){return {width:800,height:600,top:0,bottom:600,left:0};}
   querySelectorAll(){return messages;}
@@ -25,7 +26,8 @@ function pageHelper({cancelable=true,offset=null}={}) {
  main.__reactFiber$fixture={memoizedState:{current:virtualizer}};
  const add=(map,type,fn)=>{if(!map.has(type))map.set(type,new Set());map.get(type).add(fn);};
  const remove=(map,type,fn)=>map.get(type)?.delete(fn);
- const document={hidden:false,fullscreenElement:null,querySelector:()=>main,querySelectorAll:()=>[],getElementById:()=>host,
+ const cached=new Element();cached.checkVisibility=()=>false;
+ const document={hidden:false,fullscreenElement:null,querySelector:()=>cached,querySelectorAll:s=>s.startsWith('main')?[cached,main]:[],getElementById:()=>host,
   addEventListener:(t,fn)=>add(documentListeners,t,fn),removeEventListener:(t,fn)=>remove(documentListeners,t,fn)};
  const window={postMessage:m=>replies.push(m),addEventListener:(t,fn)=>add(windowListeners,t,fn),removeEventListener:(t,fn)=>remove(windowListeners,t,fn)};
  window.top=window;
@@ -86,11 +88,20 @@ test('MAIN measurement discovery never invokes website getters or callbacks',()=
  Object.defineProperty(h.virtualizer,'measurementsCache',{get(){getterCalls++;return[{key:'m-24',start:1234}];}});
  h.send();assert.equal(getterCalls,0);assert.equal(h.callbackCalls,0);assert.equal(h.calls.length,0);assert.equal(h.writes.length,0);
 });
-function measurementNavigation({moveWhileWaiting=false,cancelAfterRequest=false}={}) {
+function measurementNavigation({moveWhileWaiting=false,cancelAfterRequest=false,windowShift=0,virtual=false,afterGesture=false}={}) {
  let y=100,mounted=false;const writes=[],listeners=new Map();
  const bounds={min:0,max:3400};
  const root={isConnected:true,clientHeight:600,clientWidth:800,scrollHeight:4000,
-  getBoundingClientRect:()=>({top:0,left:0}),scrollTo(options){y=options.top;mounted=true;writes.push(options);}};
+  getBoundingClientRect:()=>({top:0,left:0}),
+  matches:s=>virtual&&s==='.thread-scroll-container',querySelector:s=>virtual&&s==='[data-virtualized-turn]'?{}:null,
+  contains:n=>n===target,
+  scrollTo(options){
+   y=options.top;mounted=true;writes.push(options);
+   if(windowShift&&writes.length===1)setTimeout(()=>{
+    if(afterGesture)for(const fn of listeners.get('wheel')||[])fn({type:'wheel'});
+    y+=windowShift;
+   },10);
+  }};
  const target={isConnected:true,getBoundingClientRect:()=>({top:1234-y,bottom:1434-y})};
  const items=()=>[{key:'m-24',messageIds:['m-24'],ordinal:24,target:mounted?target:null}];
  const origin='https://chatgpt.com',route='/c/test';
@@ -125,27 +136,74 @@ test('a current validated measurement can mount an unmounted target and align it
  assert.equal(r.ok,true);assert.equal(h.navigator.status().method,'native');
  assert.deepEqual(h.writes.map(x=>x.top),[1150]);h.navigator.destroy();
 });
-function mountedNavigation({smooth=false,afterWrite=()=>{},top=1000,max=10000,alias=false,paged=false,snap=false}={}) {
+test('ChatGPT remount can change scrollTop with unchanged final height',async()=>{
+ const h=measurementNavigation({virtual:true,windowShift:-52});
+ const r=await h.navigator.jump('m-24');
+ assert.equal(r.ok,true);assert.equal(h.y,1150);
+ assert.deepEqual(h.writes.map(x=>x.top),[1150,1150]);h.navigator.destroy();
+});
+test('an observed gesture or a still offscreen target never authorizes a second move',async()=>{
+ for(const config of [{windowShift:-52},{virtual:true,windowShift:-52,afterGesture:true},{virtual:true,windowShift:740}]){
+  const h=measurementNavigation(config);const r=await h.navigator.jump('m-24');
+  assert.equal(r.reason,'cancelled');assert.equal(h.writes.length,1);h.navigator.destroy();
+ }
+});
+function mountedNavigation({smooth=false,afterWrite=()=>{},top=1000,max=10000,alias=false,paged=false,snap=false,motion=snap,virtual=false}={}) {
  let y=0,navigator;const writes=[],listeners=new Map();
- const root={isConnected:true,clientHeight:800,scrollHeight:max+800,scrollTo(value){
+ const root={isConnected:true,clientHeight:800,scrollHeight:max+800,
+  matches:s=>virtual&&s==='.thread-scroll-container',querySelector:s=>virtual&&s==='[data-virtualized-turn]'?{}:null,scrollTo(value){
   y=value.top;writes.push({...value});afterWrite({move:delta=>y+=delta,gesture,root,shift:delta=>{top+=delta;root.scrollHeight+=delta;}});
  }};
  const item={key:'m-1',target:{isConnected:true,getBoundingClientRect:()=>({top:top-y,bottom:top+350-y})}};
  const other={key:'m-2',aliases:['m-1'],target:{isConnected:true,getBoundingClientRect:()=>({top:350-y,bottom:550-y})}};
  const sandbox={GTNextNavigationCore:P,GTNextAdapter:{scrollBounds:()=>({min:0,max:root.scrollHeight-root.clientHeight}),scrollTop:()=>y,viewportTop:()=>0,isDocumentScroller:()=>snap,findScrollParent:()=>root},
   innerHeight:root.clientHeight,getComputedStyle:()=>({scrollSnapType:snap?'x mandatory':'none'}),
+  requestAnimationFrame:fn=>setTimeout(()=>fn(Date.now()),16),cancelAnimationFrame:clearTimeout,
   location:{origin:'https://chatgpt.com',pathname:'/c/test'},document:{hidden:false},AbortController,performance:{now:()=>Date.now()},setTimeout,clearTimeout,
   window:{addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},postMessage(){}}};
  vm.runInNewContext(source('navigation.js'),sandbox);
  const items=paged?[{key:'older'},item,{key:'newer'}]:alias?[other,item]:[item];
  sandbox.window.scrollTo=root.scrollTo;
- navigator=sandbox.GTNextNavigation.create({items:()=>items,enabled:()=>true,route:()=>'/c/test',smooth:()=>smooth,motion:()=>snap,scan(){}});
+ navigator=sandbox.GTNextNavigation.create({items:()=>items,enabled:()=>true,route:()=>'/c/test',smooth:()=>smooth,motion:()=>motion,scan(){}});
  function gesture(type='wheel'){for(const fn of listeners.get(type)||[])fn({type,key:'PageDown',buttons:1});}
  return{navigator,writes,gesture,get y(){return y;}};
 }
 test('a mounted jump has one instant landing even when the old smooth preference is enabled',async()=>{
  const h=mountedNavigation({smooth:true});const r=await h.navigator.jump('m-1');assert.equal(r.ok,true);
  assert.equal(h.writes.length,1);assert.equal(h.writes[0].behavior,'instant');h.navigator.destroy();
+});
+test('a ChatGPT chapter near a virtual boundary lands without intermediate animation frames',async()=>{
+ const h=mountedNavigation({motion:true,top:430,max:723});
+ const heading={isConnected:true,getBoundingClientRect:()=>({top:879-h.y,bottom:905-h.y})};
+ const r=await h.navigator.jump('m-1',{anchor:()=>heading});
+ assert.equal(r.ok,true);
+ assert.equal(r.sectionLocated,true);
+ assert.deepEqual(h.writes,[{top:723,behavior:'instant'}]);
+ h.navigator.destroy();
+});
+test('motion cannot stall a mounted ChatGPT target when more virtual turns lie ahead',async()=>{
+ const h=mountedNavigation({motion:true,virtual:true,paged:true,top:940,max:1295});
+ const r=await h.navigator.jump('m-1');
+ assert.equal(r.ok,true);assert.deepEqual(h.writes,[{top:856,behavior:'instant'}]);
+ h.navigator.destroy();
+});
+test('a short jump in a fully mounted ChatGPT thread still animates and yields to the reader',async()=>{
+ const h=mountedNavigation({motion:true,virtual:true,top:430});
+ const r=await h.navigator.jump('m-1');
+ assert.equal(r.ok,true);assert.ok(h.writes.length>1);assert.equal(h.y,346);
+ h.navigator.destroy();
+ const other=mountedNavigation({motion:true,virtual:true,top:430,afterWrite:({gesture,move})=>{
+  setTimeout(()=>{gesture('wheel');move(75);},1);
+ }});
+ const interrupted=await other.navigator.jump('m-1');
+ assert.equal(interrupted.reason,'cancelled');assert.equal(other.writes.length,1);
+ assert.equal(other.y,other.writes[0].top+75);other.navigator.destroy();
+});
+test('a chapter still yields to a wheel while verifying its final position',async()=>{
+ const h=mountedNavigation({motion:true,afterWrite:({gesture,move})=>setTimeout(()=>{gesture();move(-120);},10)});
+ const r=await h.navigator.jump('m-1',{anchor:item=>item.target});
+ assert.equal(r.ok,false);assert.equal(r.reason,'cancelled');
+ assert.equal(h.writes.length,1);assert.equal(h.y,796);h.navigator.destroy();
 });
 test('an exact message key takes priority over an earlier row sharing its alias',async()=>{
  const h=mountedNavigation({alias:true});const r=await h.navigator.jump('m-1');

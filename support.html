@@ -3,6 +3,7 @@
 <div class="actions install-actions"><a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">从 Chrome 网上应用店安装</a></div>
 <section class="check"><h2>联系发布者</h2><p>发布者：GuanChanghao</p><p>支持与隐私联系：<a href="mailto:NikieRamamonjisoa@gmail.com">NikieRamamonjisoa@gmail.com</a></p><p>请说明扩展版本、浏览器版本、使用的是 ChatGPT 还是 Gemini，以及可以复现问题的操作。不要发送密码、验证码、Cookie、登录令牌或私人聊天。</p></section>
 <h2>在 Edge 或 Chrome 安装源码</h2><p>在 Edge 打开 <code>edge://extensions/</code>，或在 Chrome 打开 <code>chrome://extensions/</code>，开启开发者模式，加载仓库中直接包含 <code>manifest.json</code> 的 <code>extension</code> 目录。不要将仓库根目录作为扩展目录。更新前先导出需要的收藏，只启用一个版本。</p>
+<h2>为什么有的浏览器会先看到更新提醒？</h2><p>从 1.12.0 起，商店版在浏览器确认当前安装可以更新后，才会在消息目录和设置页显示提醒。两家商店分开判断。点击「查看更新方法」可查看安装来源、已安装版本、可用版本和操作步骤。「稍后提醒」仅对这次更新延后 24 小时。解压加载版不显示商店提醒。旧版本需要先升级到 1.12.0 或更高版本，才能收到之后的提醒。安装更新后，请刷新已打开的对话页。</p>
 <h2>目录入口遮挡顶部按钮</h2><p>v1.8.1 已将目录入口与轨道整体下移 64px。请重新加载扩展，再刷新 ChatGPT 和 Gemini 页面；入口现在位于网页顶部操作区下方。</p>
 <h2>安装后没有出现时间轴</h2><ol><li>确认扩展已启用，并允许在对应网站运行。</li><li>打开 chatgpt.com、chat.openai.com 或 gemini.google.com 中的一段对话。</li><li>安装或更新后刷新该网页。</li><li>点击扩展图标查看是否连接到页面，再尝试「重新识别」。</li></ol>
 <h2>旧消息没有出现，或点击后暂未定位</h2><p>打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。如网站只返回部分记录，目录会显示“已索引部分历史”。Gemini 的索引随页面实际加载的消息更新。点击时间轴节点可定位原消息。网页无法恢复目标时，扩展会显示重试提示。手动滚动、Esc 或点击「取消」可停止后续定位。</p>
