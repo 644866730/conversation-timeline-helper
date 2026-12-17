@@ -14,9 +14,13 @@ v1.7.0 适配 Gemini 时还参考了上游 `extension/content-gemini.js` 中的�
 
 本项目不是上游官方升级版，也不是 OpenAI、Google 官方产品；不复用上游图标，不声明双方认可。
 
+## Marked
+
+PDF 预览页使用 Marked 17.0.5 在本地解析 Markdown。代码随扩展提供，完整许可见 `vendor/marked/LICENSE.md`。
+
 ## 其他实现和开发依赖
 
-被动 DOM 索引、设置页面、搜索目录和本工程图标由本工程维护，运行时只使用原生 JavaScript/CSS/浏览器 API，无第三方运行库、遥测或字体文件。
+被动 DOM 索引、设置页面、搜索目录和本工程图标由本工程维护。
 
 开发测试可选使用 Node.js、Python、Playwright 与 Chromium，不随扩展分发其运行库或二进制文件。
 

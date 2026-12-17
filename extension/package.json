@@ -1,6 +1,6 @@
 {
   "name": "conversation-timeline-helper",
-  "version": "1.10.0",
+  "version": "1.11.2",
   "private": true,
   "description": "No-build conversation timeline browser extension. Node.js is optional for development tests only.",
   "license": "MIT",
@@ -14,6 +14,8 @@
     "test:navigation": "python tests/navigation_browser_test.py",
     "test:preview": "python tests/preview_browser_test.py",
     "test:gemini": "python tests/gemini_browser_test.py",
+    "test:user-text": "python tests/user_text_browser_test.py",
+    "test:export": "python tests/export_browser_test.py",
     "test:i18n": "python tests/i18n_browser_test.py",
     "test:scroll-gemini": "python tests/scroll_gemini_test.py",
     "test:node-notice": "python tests/node_notice_browser_test.py"

@@ -154,10 +154,13 @@ def check(context, scenario):
                 assert state["end"] - state["top"] > 500, state
             else:
                 if scenario == "manual":
+                    original = page.evaluate("fixture.metrics('thinking').top")
                     page.mouse.move(450, 380)
                     page.mouse.wheel(0, -360)
                     expect(host).to_have_attribute("data-refresh-reason", "manual-input")
-                    page.wait_for_function("() => fixture.metrics('thinking').end - fixture.metrics('thinking').top > 300")
+                    # A single wheel operation can deliver several scroll events.
+                    # Measure the reading point after the full gesture has landed.
+                    page.wait_for_function("y => Math.abs(fixture.metrics('thinking').top - y + 360) <= 1", arg=original)
                 else:
                     page.evaluate("history.pushState({}, '', '/c/another-chat'); document.querySelector('.thread-scroll-container').scrollTop = 100")
                     expect(host).to_have_attribute("data-refresh-reason", "conversation-changed")

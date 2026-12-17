@@ -160,7 +160,9 @@
   $('export-bookmarks').addEventListener('click', async () => {
     try {
       const latest = await chrome.storage.local.get(null);
-      const entries = Object.entries(latest).filter(([key, value]) => C.isStarKey(key) && value && Number.isFinite(value.savedAt));
+      const entries = Object.entries(latest)
+        .filter(([key, value]) => C.isStarKey(key) && Number.isFinite(value?.savedAt) && value.savedAt > 0)
+        .map(([key, value]) => [key, {version:1, savedAt:value.savedAt}]);
       downloadJSON('conversation-timeline-bookmarks-' + dateStamp() + '.json', {format:'gpt-timeline-next-bookmarks', version:1, createdAt:new Date().toISOString(), entries});
       notify('已导出 {count} 条收藏标记，不含消息正文。', false, {count:entries.length});
     } catch { notify('收藏导出失败。', true); }

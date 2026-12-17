@@ -57,7 +57,7 @@
         timer = setTimeout(done, ms); t.controller.signal.addEventListener('abort',done,{once: true});
       });
     }
-    const getItem = key => hooks.items().find(m => m.key === key || m.aliases?.includes(key));
+    const getItem = key => P.resolveItem(hooks.items(),key);
     function scroll(root, position) {
       const b = A.scrollBounds(root), top = Math.max(b.min,Math.min(b.max,position));
       const options = {top, behavior: 'instant'};
@@ -67,7 +67,20 @@
     const clearance = root => Math.max(20, 84 - A.viewportTop(root));
     function land(t, root, top) {
       const start = A.scrollTop(root), distance = top - start;
-      if (Math.abs(distance) <= 3) return true;
+      if (Math.abs(distance) <= 1) return true;
+      // On ChatGPT's document-level snap layout, writes from the animation
+      // frame of a previous jump can be rolled back before the next paint.
+      // Issue a single cancellable write in a fresh task, leaving CSS intact.
+      if (A.isDocumentScroller(root) && getComputedStyle(root).scrollSnapType !== 'none') {
+        return sleep(t,0).then(ready => {
+          if (!ready || !valid(t)) return false;
+          if (!root.isConnected || Math.abs(A.scrollTop(root) - start) > 2) {
+            cancel('scroll-changed'); return false;
+          }
+          scroll(root,top);
+          return true;
+        });
+      }
       if (t.method !== 'direct' || !hooks.motion?.() || Math.abs(distance) < 24 || Math.abs(distance) > viewport(root) * 1.25) {
         scroll(root, top);
         return true;
@@ -187,32 +200,62 @@
         !b.closest('form,nav,aside,[role="dialog"],user-query,model-response,[data-message-author-role],[data-turn],[data-turn-key],#gpt-timeline-next-root') &&
         (sign < 0 ? older : newer).test((b.getAttribute('aria-label') || b.textContent || '').trim()));
     }
+    function landing(t) {
+      const item = getItem(t.key);
+      if (!item?.target?.isConnected) return null;
+      const section = t.anchor?.(item), node = section || item.target;
+      const root = A.findScrollParent(node), bounds = A.scrollBounds(root);
+      const y = A.scrollTop(root), edge = A.viewportTop(root), rect = node.getBoundingClientRect();
+      const local = rect.top - edge, offset = t.offset ?? clearance(root);
+      // A physical edge inside a paged transcript may replace the entire
+      // mounted window. Leave a small inset only on the side with missing
+      // history. True first/last messages must be able to reach the edge.
+      let {min,max} = bounds;
+      if (t.offset == null && max - min > 20) {
+        const all = hooks.items();
+        if (y + local - offset <= min + 6 && !all[0]?.target?.isConnected) min += 6;
+        if (y + local - offset >= max - 6 && !all.at(-1)?.target?.isConnected) max -= 6;
+      }
+      return {root, y, local, height:root.scrollHeight, section:!!section,
+        destination: Math.max(min, Math.min(max, y + local - offset)),
+        visible: rect.bottom > rect.top && rect.bottom > edge && local < viewport(root)};
+    }
     async function align(t) {
+      // Recheck preview/route ownership immediately before the first write.
       if (!valid(t)) return false;
       hooks.scan(); if (!valid(t)) return false;
-      const item = getItem(t.key);
-      if (!item?.target?.isConnected) return false;
-      const anchor = t.anchor?.(item) || item.target;
-      const root = A.findScrollParent(anchor), top = A.viewportTop(root), offset = t.offset ?? clearance(root);
-      const b = A.scrollBounds(root), raw = measure(root, anchor) - offset;
-      const margin = t.offset == null && b.max - b.min > 20 ? 6 : 0;
-      const destination = Math.max(b.min + margin, Math.min(b.max - margin, raw));
-      if (!valid(t) || !await land(t,root,destination) || !valid(t)) return false;
-      const landedAt = A.scrollTop(root);
-      // Give native virtualization a chance to mount/recycle, then validate
-      // read-only. A layout shift is never permission to pull the reader back.
-      await sleep(t,80); if (!valid(t)) return false;
-      hooks.scan(); if (!valid(t)) return false;
-      if (Math.abs(A.scrollTop(root)-landedAt)>2) {
-        cancel('scroll-changed'); return false;
+      // Re-resolve the exact key after each rendering pass, including
+      // chapter links and recycled rows.
+      let goal = landing(t);
+      for (let pass = 0; goal && pass < 3; pass++) {
+        const {root, destination} = goal;
+        if (!valid(t)) return false;
+        if (!pass) {
+          if (!await land(t,root,destination) || !valid(t)) return false;
+        } else scroll(root,destination);
+        const landedAt = A.scrollTop(root);
+        if (!await sleep(t,80)) return false;
+        hooks.scan(); if (!valid(t)) return false;
+        const actual = landing(t);
+        if (!actual || actual.root !== root || !root.isConnected) return false;
+        const expectedLocal = goal.local + goal.y - landedAt;
+        const drift = Math.abs(actual.local - expectedLocal);
+        // Native scroll anchoring may shift both scrollTop and the absolute
+        // message position by the same amount during a prepend. Any other
+        // unobserved scroll belongs to the reader and must never be undone.
+        if (Math.abs(actual.y - landedAt) > 2 && (actual.height === goal.height || drift > 4)) {
+          cancel('scroll-changed'); return false;
+        }
+        if (Math.abs(actual.y - actual.destination) <= 3 && actual.visible) {
+          t.sectionLocated = actual.section;
+          return true;
+        }
+        // Correct only a measured layout change while the click still owns
+        // the viewport. A blocked scroll or continuous churn must fail safely.
+        if (drift <= 2 && actual.height === goal.height) return false;
+        goal = actual;
       }
-      const current=getItem(t.key);
-      if (!current?.target?.isConnected) return false;
-      const visible = t.anchor?.(current) || current.target;
-      if (A.findScrollParent(visible)!==root) return false;
-      t.sectionLocated = visible !== current.target;
-      const r=visible.getBoundingClientRect();
-      return r.bottom>top && r.top<top+viewport(root);
+      return false;
     }
     async function jump(key, {anchor, offset} = {}) {
       cancel('superseded');
@@ -250,8 +293,7 @@
           if (target.target?.isConnected) {
             const aligned = await align(t);
             if (!valid(t)) break;
-            // Never restart alignment for the same mounted target. If a
-            // website replaces/moves it during validation, ask for a new click.
+            // A bounded verification failure must not restart the seek loop.
             if (!aligned) { reason='target-moved'; break; }
             const item=getItem(t.key); task=null;
             emit('success',{method:t.method,steps:step,reason:'',durationMs:Math.round(performance.now()-t.started)});

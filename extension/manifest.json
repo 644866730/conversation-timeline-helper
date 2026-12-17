@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Conversation Timeline 对话时间线 : GPT/Gemini",
-  "version": "1.10.0",
-  "description": "为 ChatGPT 和 Gemini 提供对话时间轴。打开或切换 ChatGPT 对话时自动在后台加载当前分支历史，刷新定位最新消息。支持节点跳转、预览、搜索和本地收藏。",
+  "version": "1.11.2",
+  "description": "为 ChatGPT 和 Gemini 提供对话时间轴、搜索、预览和本地收藏。支持按顺序导出已加载的提问与完整回复，可选 Markdown 或 PDF。",
   "minimum_chrome_version": "120",
   "permissions": [
     "storage"
   ],
+  "background": {"service_worker": "print/open.js"},
   "action": {
     "default_title": "Conversation Timeline 对话时间线 : GPT/Gemini · 设置与诊断",
     "default_popup": "popup/popup.html",
@@ -42,6 +43,7 @@
       ],
       "js": [
         "src/page-navigation.js",
+        "src/page-public-content.js",
         "src/page-thread.js"
       ],
       "run_at": "document_idle",
@@ -58,8 +60,10 @@
         "src/i18n.js",
         "src/core.js",
         "src/loaded-index.js",
+        "src/public-content.js",
         "src/chat-history.js",
         "src/adapter.js",
+        "src/pdf-export.js",
         "src/navigation-core.js",
         "src/navigation.js",
         "src/preview-guard.js",

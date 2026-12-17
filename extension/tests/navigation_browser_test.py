@@ -190,6 +190,13 @@ def main():
   run('navigation','Negative column-reverse native scroll coordinates are supported',reverse)
   def button(h):h.page.evaluate('NF.buttonOnly=true;NF.showPage(9)');h.page.wait_for_timeout(400);h.scan();h.click(105);h.verified(105);assert h.page.evaluate('NF.decoys')==0
   run('navigation','Only exact native Load-earlier-messages control is clicked, never sidebar decoy',button)
+  def page_edge(h):
+   h.click(105);h.verified(105)
+   h.page.wait_for_timeout(450);h.scan()
+   assert h.page.evaluate('NF.page')==8
+   assert h.page.evaluate('NF.transitions')==[[9,8]]
+   expect(h.ui.locator('.marker[data-key="message:m-105:assistant"]')).to_have_attribute('aria-current','true')
+  run('navigation','A clamped hit inside a page stays mounted after its edge loader settles',page_edge)
   def no_target(h):
    h.page.evaluate("NF.mode='frozen';NF.missing=24");h.click(24);h.wait('failed',6000);assert h.ui.locator('.history-reader').count()==0;expect(h.ui.locator('[data-action=retry-jump]')).to_be_visible();assert h.page.evaluate('NF.decoys')==0
    before=h.page.evaluate('NF.scrollCalls');h.page.wait_for_timeout(400);assert h.page.evaluate('NF.scrollCalls')==before

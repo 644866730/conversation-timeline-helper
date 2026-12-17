@@ -11,7 +11,7 @@
 .panel-header{padding:20px 20px 16px;display:flex;align-items:center;gap:12px}
 .brand-icon{width:40px;height:40px;background:#eee7ff;color:#5630bd;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:none}
 :host([data-theme="dark"]) .brand-icon{background:#342654;color:#c9b0ff}
-.headings{flex:1;min-width:0}
+.headings{flex:1;min-width:0;overflow-wrap:anywhere}
 .title{font-size:17px;font-weight:600;line-height:1.35}
 .subtitle{font-size:12px;color:var(--muted);margin-top:4px}
 .search-wrap{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:16px;background:var(--bg);margin:0 20px 12px;padding:10px 12px;color:var(--muted);transition:border-color .2s,box-shadow .2s}
@@ -62,6 +62,12 @@
 .text-button:hover{color:var(--ink);background:var(--hover)}
 .text-button svg{width:14px;height:14px}
 .footer-actions .rescan{margin-left:auto}
+.export-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.export-actions .text-button{color:var(--ink)}
+.export-formats{display:flex;align-items:center;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.export-formats legend{float:left;align-self:center;padding:0;font-size:12px;color:var(--muted)}
+.export-formats label{display:inline-flex;align-items:center;gap:3px;cursor:pointer;font-size:12px;color:var(--ink)}
+.export-formats input{appearance:auto;width:13px;height:13px;margin:0;accent-color:var(--accent)}
 .footnote{color:var(--muted);font-size:11px;margin-top:8px;line-height:1.6}
 .diagnostics{background:var(--surface);padding:12px;border-radius:12px;margin:8px 0;font-size:11px;line-height:1.8;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere;max-height:130px;overflow:auto}
 .history-line{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 20px 12px;padding:7px 10px;border-radius:8px;background:var(--surface);color:var(--muted);font-size:11px}
@@ -89,5 +95,42 @@
 @media(max-width:600px){.panel{right:48px;width:calc(100vw - 60px);height:calc(100dvh - 24px)}:host([data-side="left"]) .panel{left:48px;right:auto}.panel-header{padding:16px 12px 12px;gap:8px}.history-line{margin-inline:12px}.search-wrap{margin-inline:12px}.filter-row{padding-inline:12px;gap:6px;flex-wrap:wrap}.star-filter{padding-inline:8px}.result-count{font-size:11px}.reading-actions{flex-wrap:wrap}.panel-footer{padding:10px 12px}.navigation-notice{left:12px;bottom:12px;max-width:calc(100vw - 24px);gap:8px}}
 @media(pointer:coarse){.icon-button,.text-button,.star-filter{min-height:40px}.search-input{font-size:16px}}
 @media(max-width:360px){.nearby-bar{flex-wrap:wrap;padding-inline:12px}.nearby-label{flex-basis:100%}}
+/* A tall translated footer or an expanded diagnostic panel must not push
+   the list and export controls outside a short, non-scrollable panel. */
+.panel{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.panel>.message-list{min-height:clamp(92px,22dvh,144px)}
+.panel>:not(.message-list){flex-shrink:0}
+.export-formats{flex-wrap:wrap}
+@media(max-height:730px),(max-width:400px){
+  .panel-header{padding:10px 12px;gap:8px}
+  .brand-icon{width:32px;height:32px}
+  .title{font-size:15px}
+  .subtitle{font-size:11px;margin-top:1px}
+  .history-line{margin:0 12px 8px;padding-block:4px}
+  .search-wrap{margin:0 12px 8px;padding-block:6px}
+  .filter-row{padding:0 12px 8px;gap:5px}
+  .panel-footer{padding:8px 12px}
+  .reading-actions{margin-bottom:4px;gap:4px}
+  .export-actions{margin-top:4px;padding-top:4px;gap:4px}
+  .footnote{margin-top:4px;line-height:1.4}
+  .text-button{padding:5px 6px}
+  .diagnostics{max-height:92px}
+}
+@media(max-height:500px){
+  .history-line,.footnote{display:none}
+  .panel-header{padding-block:6px}
+  .panel>.message-list{min-height:108px}
+  .panel-footer{padding-block:4px}
+  .subtitle{margin:0}
+}
+@media(max-width:340px){
+  .panel-header{gap:4px;padding-inline:10px}
+  .brand-icon{display:none}
+  .title{font-size:14px;hyphens:auto}
+  .filter-row,.reading-actions,.footer-actions,.export-actions{row-gap:3px}
+  .message-list{padding-inline:6px}
+  .message-row .star-button{margin-right:2px}
+  .row-meta{flex-wrap:wrap;row-gap:0}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{:host{display:none!important}}

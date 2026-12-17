@@ -5,6 +5,7 @@
   const TEXT_BUDGET = 32 * 1024 * 1024;
   const validId = id => typeof id === 'string' && id.length > 0 && id.length <= 256 && !/\s/.test(id);
   const messageKey = (id, role) => 'message:' + id + ':' + role;
+  const pendingText = item => item.placeholder?.key === '[非文本消息或内容尚未呈现]' && item.placeholder.pending !== false;
 
   function mergeAtAnchors(base, incoming, known) {
     const before = new Map(), live = new Map();
@@ -39,18 +40,94 @@
       const key = messageIds.length ? messageKey(messageIds[0], role) : turnAlias;
       if (!key || keys.has(key)) continue;
       keys.add(key);
+      const parts = Array.isArray(row.parts) ? row.parts.filter(p => typeof p?.text === 'string').map(p => ({
+        ids:Array.isArray(p.ids) ? p.ids.filter(validId).slice(0,32) : [], text:p.text
+      })) : [];
       const limit = Math.min(120000, Math.max(160, budget));
-      const value = typeof row.text === 'string' ? row.text : '';
+      const value = parts.length ? parts.map(p => p.text).filter(Boolean).join('\n\n') : typeof row.text === 'string' ? row.text : '';
       const text = C.normalizeText(value.slice(0, limit));
       budget -= text.length;
       const placeholder = text ? null : {key: '[非文本消息或内容尚未呈现]', detail: ''};
-      const aliases = [...messageIds.slice(1).map(id => messageKey(id, role)), turnAlias].filter(Boolean);
+      const aliases = [...new Set([...messageIds.slice(1), ...parts.flatMap(p => p.ids)].map(id => messageKey(id, role)).concat(turnAlias || []))].filter(k => k !== key);
       items.push({key, role, text, preview: C.excerpt(text, 110), placeholder, aliases, messageIds,
         navigationKeys: turnKey ? [turnKey] : [], outline: [], target: null, content: null,
         native: true, source: 'chat-thread', truncated: row.truncated === true || value.length > limit,
-        signature: key + ':' + C.hash(text)});
+        markdown:value, parts, signature: key + ':' + C.hash(text)});
     }
     return items;
+  }
+
+  // The model can be ahead of a streaming/virtualized DOM. Conversely, only
+  // the DOM contains rendered cards and source links. Align common paragraphs
+  // and retain the blocks on either side in their respective original order.
+  function reconcileBody(source, rendered, mounted) {
+    if (!source || rendered === source) return rendered;
+    if (!rendered) return source;
+    const plain = s => C.normalizeText(s.replace(/\]\((?:<[^>\n]*>|[^()\n]*)\)/g, ']')
+      .replace(/^(?:#{1,6}|>+)\s+/gm,'').replace(/[\\`*_[\]]/g,''));
+    function choose(a, b) {
+      if (!a || a === b) return b;
+      if (!b) return a;
+      const x = plain(a), y = plain(b);
+      if (y.includes(x)) return b;
+      if (x.includes(y)) return a;
+      return mounted ? b : a;
+    }
+    // Keep fenced code (including its blank lines) together during alignment.
+    const blocks = s => {
+      const out = [], lines = [];
+      let closing = '';
+      for (const line of s.split('\n')) {
+        const fence = line.match(/^ {0,3}(`{3,}|~{3,})/);
+        if (!closing && fence) closing = fence[1];
+        else if (closing && line.trim().startsWith(closing) && !line.trim().replaceAll(closing[0],'')) closing = '';
+        if (!closing && !line.trim()) {
+          if (lines.length) { out.push(lines.join('\n')); lines.length = 0; }
+        } else lines.push(line);
+      }
+      if (lines.length) out.push(lines.join('\n'));
+      return out;
+    };
+    const a = blocks(source), b = blocks(rendered);
+    if (a.length < 2 || b.length < 2) return choose(source,rendered);
+    const positions = new Map(), out = [];
+    a.forEach((s,i) => {const key = plain(s); positions.set(key,positions.has(key) ? -1 : i);});
+    let left = 0, right = 0;
+    for (let j = 0; j < b.length; j++) {
+      const i = positions.get(plain(b[j]));
+      if (i === undefined || i < left) continue;
+      out.push(choose(a.slice(left,i).join('\n\n'), b.slice(right,j).join('\n\n')), b[j]);
+      left = i + 1; right = j + 1;
+    }
+    if (!right) return choose(source,rendered);
+    out.push(choose(a.slice(left).join('\n\n'), b.slice(right).join('\n\n')));
+    return out.filter(Boolean).join('\n\n');
+  }
+
+  function replyBody(branch, fragments) {
+    const parts = branch.parts.length ? branch.parts : [{ids:branch.messageIds, text:branch.markdown}];
+    const slots = parts.map((_, i) => ({end:i, fragments:[]}));
+    const positions = new Map(parts.flatMap((part,i) => part.ids.map(id => [id,i])));
+    for (const f of fragments) {
+      if (!f.markdown) continue;
+      const matches = (f.messageIds || []).map(id => positions.get(id)).filter(Number.isInteger);
+      const slot = slots[matches.length ? Math.min(...matches) : 0];
+      slot.end = Math.max(slot.end, matches.length ? Math.max(...matches) : parts.length - 1);
+      slot.fragments.push(f);
+    }
+    const bodies = [];
+    for (let i = 0; i < slots.length;) {
+      const start = i, group = [];
+      let end = slots[i].end;
+      while (i <= end) {
+        end = Math.max(end,slots[i].end);
+        group.push(...slots[i++].fragments);
+      }
+      const source = parts.slice(start,i).map(p => p.text).filter(Boolean).join('\n\n');
+      const rendered = group.map(f => f.markdown).join('\n\n');
+      bodies.push(reconcileBody(source, rendered, group.some(f => f.content?.isConnected)));
+    }
+    return bodies.filter(Boolean).join('\n\n');
   }
 
   function mergeThread(thread, observed) {
@@ -59,54 +136,127 @@
     for (const item of thread) for (const alias of [item.key, ...item.aliases]) {
       byAlias.set(alias, byAlias.has(alias) && byAlias.get(alias) !== item ? null : item);
     }
-    const best = new Map(), mounted = new Map();
+    const groups = new Map(), mounted = new Map();
     for (const item of observed) {
       const keys = item.messageIds?.length
         ? item.messageIds.map(id => messageKey(id, item.role))
         : [item.key, ...(item.aliases || [])];
-      const branchItem = keys.map(key => byAlias.get(key)).find(Boolean);
+      // A virtual wrapper can expose a secondary ID also used as another
+      // turn's primary ID. Prefer the actual message over an alias collision.
+      const branchItem = keys.map(key => byKey.get(key)).find(Boolean) ||
+        keys.map(key => byAlias.get(key)).find(Boolean);
       const live = item.target?.isConnected;
       if (!branchItem) {
         if (live) mounted.set(item.key, item);
         continue;
       }
-      if (best.has(branchItem.key) && !live) continue;
-      const preferred = !item.placeholder && item.text && (!item.truncated || !branchItem.text) ? item : branchItem;
-      const merged = {...item, key: branchItem.key, text: preferred.text, preview: preferred.preview,
-        placeholder: preferred.placeholder, truncated: preferred.truncated, signature: preferred.signature,
-        messageIds: [...new Set([...branchItem.messageIds, ...(item.messageIds || [])])],
-        navigationKeys: [...new Set([...branchItem.navigationKeys, ...(item.navigationKeys || [])])],
-        aliases: [...new Set([...branchItem.aliases, item.key, ...(item.aliases || [])])].filter(key => key !== branchItem.key)};
-      best.set(branchItem.key, merged);
-      if (live) mounted.set(branchItem.key, merged);
+      if (!groups.has(branchItem.key)) groups.set(branchItem.key, []);
+      groups.get(branchItem.key).push(item);
+      if (live) mounted.set(branchItem.key, item);
     }
-    const enriched = thread.map(item => best.get(item.key) || item);
+    const enriched = thread.map(branch => {
+      const group = groups.get(branch.key);
+      if (!group) return branch;
+      const liveIds = new Set(group.filter(f => f.content?.isConnected && f.markdown).flatMap(f => f.messageIds || []));
+      const fragments = group.filter(f => f.target?.isConnected || !f.messageIds?.length || !f.messageIds.every(id => liveIds.has(id)));
+      const item = fragments.find(f => f.content?.isConnected) || fragments.find(f => f.target?.isConnected) || fragments[0];
+      const preferred = !branch.text || (!item.placeholder && item.text && !item.truncated) ? item : branch;
+      const markdown = branch.role === 'assistant' ? replyBody(branch,fragments) : item.markdown || branch.markdown;
+      const text = fragments.length > 1 ? C.normalizeText(markdown.slice(0,120000)) : preferred.text;
+      const merged = {...item, key:branch.key, text, preview:C.excerpt(text,110), markdown,
+        content: !item.placeholder || preferred === item ? item.content : null,
+        placeholder: preferred.placeholder, truncated: fragments.length > 1 ? markdown.length > 120000 : preferred.truncated,
+        signature: preferred.signature, domSignature:item.signature,
+        messageIds: [...new Set([...branch.messageIds, ...fragments.flatMap(f => f.messageIds || [])])],
+        navigationKeys: [...new Set([...branch.navigationKeys, ...fragments.flatMap(f => f.navigationKeys || [])])],
+        aliases: [...new Set([...branch.aliases, ...fragments.flatMap(f => [f.key,...(f.aliases || [])])])].filter(k => k !== branch.key)};
+      if (mounted.has(branch.key)) mounted.set(branch.key,merged);
+      return merged;
+    });
     return mergeAtAnchors(enriched, [...mounted.values()], byKey);
   }
 
   function create() {
-    let remembered = [], byTarget = new WeakMap(), inferredBatches = 0, truncated = 0;
-    function reset() { remembered = []; byTarget = new WeakMap(); inferredBatches = 0; truncated = 0; }
-    function collect(domItems, {direction = 'newer'} = {}) {
+    let remembered = [], byTarget = new WeakMap(), inferredBatches = 0, truncated = 0, pendingSerial = 0;
+    let mountedKeys = new Set();
+    function reset() { remembered = []; mountedKeys.clear(); byTarget = new WeakMap(); inferredBatches = 0; truncated = 0; pendingSerial = 0; }
+    function collect(domItems, {direction = 'newer', promoted = new Map()} = {}) {
       const known = new Map(remembered.map(m => [m.key, m]));
       const aliases = new Map();
-      for (const m of remembered) for (const alias of m.aliases || []) if (!known.has(alias)) aliases.set(alias, m.key);
+      for (const m of remembered) for (const alias of m.aliases || []) {
+        if (!known.has(alias)) aliases.set(alias, aliases.has(alias) && aliases.get(alias) !== m.key ? null : m.key);
+      }
       const incoming = [], live = new Map();
+      // Occurrence numbers for identical anonymous prompts are local to the
+      // mounted window. Reserve the old targets before a prepend can take
+      // their keys. A new copy gets its own slot even if it is scanned first.
+      const reserved = new Map(), nativeKeys = new Set(), nextOccurrence = new Map();
+      for (const raw of domItems) {
+        if (raw.native) nativeKeys.add(raw.key);
+        if (!raw.target || pendingText(raw)) continue;
+        const prior = byTarget.get(raw.target);
+        if (prior && !prior.native && prior.role === raw.role && known.has(prior.key) &&
+            !prior.pending && (raw.text.startsWith(prior.text) || prior.text.startsWith(raw.text))) {
+          reserved.set(prior.key, raw.target);
+        }
+      }
       for (const raw of domItems) {
         const d = {...raw, aliases: [...(raw.aliases || [])]};
-        const canonical = aliases.get(d.key);
-        if (canonical) { d.aliases.push(d.key); d.key = canonical; }
         const previous = d.target && byTarget.get(d.target);
-        // Text-only streaming must not create a new dot for every token.
-        // A stable native ID change, however, is a genuinely different message.
-        if (previous && previous.role === d.role && !previous.native && known.has(previous.key) &&
-            (d.text.startsWith(previous.text) || previous.text.startsWith(d.text))) {
-          if (d.key !== previous.key) d.aliases.push(d.key);
+        const sameTarget = previous && previous.role === d.role && known.has(previous.key);
+        // Two empty bubbles have the same fingerprint. Identify them by their
+        // mounted targets until the site supplies text or a native ID.
+        if (!d.native && d.target && pendingText(d)) {
+          d.key = sameTarget ? previous.key : 'pending:' + d.role + ':' + ++pendingSerial;
+        } else if (!d.native && sameTarget && reserved.get(previous.key) === d.target) {
+          // Keep the same chronological slot while tokens stream into a text-only row.
+          if (d.key !== previous.key && d.text !== previous.text && !known.has(d.key) && !aliases.has(d.key)) d.aliases.push(d.key);
           d.key = previous.key;
+        } else {
+          // An alias can recover an absent row, never replace another visible
+          // target. In particular, a newly assigned ID frees occurrence #1 in
+          // the DOM but its old text key still owns the original bookmark.
+          const canonical = aliases.get(d.key);
+          if (canonical && !nativeKeys.has(canonical) && !reserved.has(canonical) && !live.has(canonical)) {
+            d.aliases.push(d.key); d.key = canonical;
+          } else if (!d.native && d.key.startsWith('text:') && (reserved.has(d.key) || live.has(d.key) || aliases.has(d.key))) {
+            const prefix = d.key.slice(0, d.key.lastIndexOf(':') + 1);
+            let n = nextOccurrence.get(prefix) || 1;
+            while (known.has(prefix+n) || live.has(prefix+n) || aliases.has(prefix+n)) n++;
+            d.key = prefix + n;
+            nextOccurrence.set(prefix, n + 1);
+          }
+          if (sameTarget && !previous.native && previous.key !== d.key &&
+              (previous.pending || (d.native && reserved.get(previous.key) === d.target))) {
+            promoted.set(previous.key, d.key);
+            d.aliases.push(previous.key, ...(known.get(previous.key).aliases || []));
+          }
         }
         if (live.has(d.key)) continue;
-        if (d.target) byTarget.set(d.target, {key: d.key, native: d.native, role: d.role, text: d.text});
+        const last = known.get(d.key);
+        const remount = !sameTarget || !mountedKeys.has(d.key) || previous?.recovering;
+        const sameMessage = !d.messageIds?.length || !last?.messageIds?.length || d.messageIds.some(id => last.messageIds.includes(id));
+        const partial = remount && sameMessage && last?.markdown && (d.markdown
+          ? last.markdown.length > d.markdown.length && last.markdown.includes(d.markdown)
+          : d.truncated);
+        const recovering = !!(last && (pendingText(d) || partial) && (last.markdown || (!last.placeholder && last.text)));
+        if (recovering) {
+          // A virtual row may return in stages. Keep the known body while its
+          // empty shell, abbreviated label or first paragraphs are mounted.
+          Object.assign(d, {text:last.text, markdown:last.markdown, preview:last.preview, placeholder:last.placeholder || null, truncated:last.truncated, native:last.native,
+            signature:last.signature, domSignature:raw.signature, content:null, outline:last.outline});
+        }
+        if (last?.aliases?.length) d.aliases = [...new Set([...d.aliases, ...last.aliases])];
+        if (d.target) byTarget.set(d.target, {key: d.key, native: d.native, role: d.role, text: d.text, pending:pendingText(d), recovering});
         incoming.push(d); live.set(d.key, d);
+      }
+      // An anonymous shell has no durable identity or content to retain after
+      // the site replaces its element. Real text, attachments and native IDs stay indexed.
+      remembered = remembered.filter(item => item.native || !pendingText(item) || live.has(item.key) || promoted.has(item.key));
+      if (promoted.size) {
+        remembered = remembered.filter(item => !promoted.has(item.key) || !known.has(promoted.get(item.key)))
+          .map(item => promoted.has(item.key) ? {...item, key:promoted.get(item.key)} : item);
+        for (const key of promoted.values()) known.set(key, live.get(key));
       }
       const shared = incoming.filter(d => known.has(d.key));
       let output;
@@ -145,6 +295,7 @@
       // Only serializable message metadata/text survive the scan, never detached
       // React components, ancestors, event handlers or image/video DOM resources.
       remembered = output.map(m => ({...m, target: null, content: null}));
+      mountedKeys = new Set(live.keys());
       return output;
     }
     function diagnostics() { return {inferredOrderBatches: inferredBatches, textTruncated: truncated}; }

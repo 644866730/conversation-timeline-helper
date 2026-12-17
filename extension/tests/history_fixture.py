@@ -1,5 +1,6 @@
 """A paginated ChatGPT document and a virtualized SPA for native extension tests."""
 import json
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Error, expect
@@ -24,6 +25,18 @@ def router_document(conversation, branch, window, wrong=False, cycle=False, sele
         message(prompt + "-reason", prompt + "-context", "assistant", "PRIVATE_THOUGHT", channel="analysis")
         message(prompt + "-tool", prompt + "-reason", "assistant", "TOOL_CALL", recipient="web")
         message(prompt + "-assistant", prompt + "-tool", "assistant", f"Archived reply {n}", channel="final")
+        if n == 2:
+            mapping[prompt]["message"]["content"] = {"content_type": "multimodal_text", "parts": [
+                {"type": "file", "text": "PRIVATE_FILE_DATA"}, {"type": "input_text", "text": "Archived mixed prompt"}]}
+            mapping[prompt + "-assistant"]["message"]["content"]["parts"] = [
+                {"type": "output_text", "text": "::widget{}\nArchived structured reply"},
+                {"type": "reasoning", "text": "PRIVATE_REASONING_PART"}]
+        if n == 3:
+            answer = mapping[prompt + "-assistant"]
+            message(prompt + "-first", answer["parent"], "assistant", "ARCHIVE_START\n\n" + "cd" * 65000 + "\n\nARCHIVE_END", channel="final")
+            answer["parent"] = prompt + "-first"
+            answer["message"]["content"]["parts"] = ["## ARCHIVE_SECOND_PART"]
+            answer["message"]["metadata"]["content_references"] = [{"type":"grouped_webpages","items":[{"url":"https://example.org/archive","title":"Archive reference"}]}]
     if cycle:
         mapping[f"{branch}-msg-{window.start}"]["parent"] = f"{branch}-msg-{window.stop-1}-assistant"
     tip = f"{branch}-msg-{window.stop-1}-assistant"
@@ -163,6 +176,13 @@ def run_history(context, name, html, url, host_selector):
                                     ("UNSELECTED_BRANCH", 0), ("TOOL_CALL", 0)]:
                     search.fill(word)
                     expect(host.locator('.message-row')).to_have_count(count)
+                with page.expect_download() as pending:
+                    host.locator('[data-action=export-markdown]').click()
+                text = Path(pending.value.path()).read_text(encoding="utf-8")
+                assert 'Archived mixed prompt' in text and 'Archived structured reply' in text
+                assert 'ARCHIVE_START\n\n' + 'cd' * 65000 + '\n\nARCHIVE_END\n\n## ARCHIVE_SECOND_PART' in text
+                assert '[Archive reference](<https://example.org/archive>)' in text
+                assert all(value not in text for value in ['PRIVATE_FILE_DATA', 'PRIVATE_REASONING_PART', 'UNSELECTED_BRANCH', '::widget{}'])
             elif name == "history-live":
                 previous = len(reads)
                 page.evaluate("fixture.appendInPlace()")

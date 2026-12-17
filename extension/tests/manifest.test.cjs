@@ -12,7 +12,9 @@ test('site-limited scripts: early reload guard is isolated, and React MAIN helpe
  assert.equal(main.run_at,'document_idle');
  assert.deepEqual(isolated.matches,['https://chatgpt.com/*','https://chat.openai.com/*','https://gemini.google.com/*']);
  assert.equal(early.world,'ISOLATED');assert.deepEqual(early.matches,isolated.matches);assert.deepEqual(early.js,['src/refresh-position.js']);
- assert.deepEqual(main.js,['src/page-navigation.js','src/page-thread.js']);assert.ok(isolated.js.includes('src/content.js'));
+ assert.deepEqual(main.js,['src/page-navigation.js','src/page-public-content.js','src/page-thread.js']);assert.ok(isolated.js.includes('src/content.js'));
+ assert.ok(isolated.js.indexOf('src/public-content.js')<isolated.js.indexOf('src/chat-history.js'));
+ assert.deepEqual(fs.readFileSync(path.join(root,'src/page-public-content.js')),fs.readFileSync(path.join(root,'src/public-content.js')));
 });
 test('all declared extension assets exist',()=>{for(const asset of [...scripts,manifest.action.default_popup,manifest.options_ui.page,...Object.values(manifest.icons)])assert.ok(fs.statSync(path.join(root,asset)).size>0,asset);});
 test('offline translations load before controllers on both platforms and settings pages',()=>{
@@ -29,6 +31,16 @@ test('offline translations load before controllers on both platforms and setting
  }
 });
 test('versions agree',()=>assert.equal(require('../src/core.js').VERSION,manifest.version));
+test('print preview, worker and licensed parser are packaged locally',()=>{
+ const html=fs.readFileSync(path.join(root,'print/index.html'),'utf8');
+ for(const ref of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
+  assert.doesNotMatch(ref[1],/^[a-z]+:|^\/\//i);
+  assert.ok(fs.statSync(path.resolve(root,'print',ref[1])).size>0);
+ }
+ assert.equal(manifest.background.service_worker,'print/open.js');
+ assert.ok(fs.statSync(path.join(root,manifest.background.service_worker)).size>0);
+ assert.ok(fs.statSync(path.join(root,'vendor/marked/LICENSE.md')).size>0);
+});
 test('embedded CSS equals maintained source',()=>{const vm=require('node:vm'),ctx={};vm.runInNewContext(fs.readFileSync(path.join(root,'src/styles.js'),'utf8'),ctx);assert.equal(ctx.GTNextCSS,fs.readFileSync(path.join(root,'src/timeline.css'),'utf8'));});
 test('no eval, executable HTML sinks, external sockets or third-party runtime dependencies',()=>{for(const file of [...scripts,'popup/i18n.js','popup/popup.js']){const text=fs.readFileSync(path.join(root,file),'utf8');for(const pattern of [/\beval\s*\(/,/new\s+Function\s*\(/,/\.innerHTML\s*=/,/insertAdjacentHTML\s*\(/,/\bWebSocket\b/,/\bXMLHttpRequest\b/])assert.doesNotMatch(text,pattern,file);}});
 test('only the isolated current-chat document reader can fetch, with same-origin credentials and no redirects',()=>{

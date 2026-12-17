@@ -1,7 +1,7 @@
 /* 对话时间轴助手 — core and MIT-licensed upstream layout adaptation. No runtime dependencies. */
 (function (root) {
   'use strict';
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.2';
   const HOST_ID = 'gpt-timeline-next-root';
   const SETTING_PREFIX = 'gtn:setting:';
   const STAR_PREFIX = 'gtn:star:';
@@ -85,7 +85,7 @@
         const gem = parsed.pathname.match(/^\/(?:u\/\d+\/)?gem\/[^/]+\/([^/]+)\/?$/);
         return gem ? {persistent: true, key: hash('gemini:app:' + gem[1])} : {persistent: false, key: 'ephemeral'};
       }
-      if (platform !== 'chatgpt') return {persistent: false, key: 'ephemeral'};
+      if (platform !== 'chatgpt' || parsed.searchParams.get('temporary-chat') === 'true') return {persistent: false, key: 'ephemeral'};
       const match = parsed.pathname.match(/(?:^|\/)c\/([^/]+)(?:\/|$)/) || parsed.pathname.match(/^\/share\/([^/]+)(?:\/|$)/);
       return match ? {persistent: true, key: hash('chatgpt:' + (parsed.pathname.startsWith('/share/') ? 'share:' : 'c:') + match[1])}
         : {persistent: false, key: 'ephemeral'};
@@ -97,23 +97,47 @@
       return parsed.pathname.replace(/\/$/, '') + (parsed.searchParams.get('temporary-chat') === 'true' ? '?temporary-chat=true' : '');
     } catch { return String(url); }
   }
+  // The composer can mount the first turn before pushState assigns its URL.
+  // Match only the same new-chat page, never two existing conversations.
+  function isConversationStart(platform, from, to) {
+    const before = from.split('?')[0], after = to.split('?')[0];
+    if (platform === 'gemini') {
+      return /^\/(?:u\/\d+\/)?(?:app|gem\/[^/]+)$/.test(before) &&
+        after.startsWith(before + '/') && /^[^/]+$/.test(after.slice(before.length + 1));
+    }
+    if (platform !== 'chatgpt' || (before && !/^\/g\/[^/]+$/.test(before))) return false;
+    return after.startsWith(before + '/') && /^\/(?:uc|c)\/[\w-]+$/.test(after.slice(before.length));
+  }
   function starKey(scope, itemKey) { return STAR_PREFIX + scope.key + ':' + hash(itemKey); }
-  function matchesQuery(item, query) {
+  function fullSearchText(item) {
+    return normalizeText(item.markdown.replace(/\(<?data:image\/[^)\n]+>?\)/gi,'').replace(/\\([\\`*_[\]<>])/g,'$1'));
+  }
+  function matchesQuery(item, query, displayLabels = '') {
     const terms = normalizeText(query).toLocaleLowerCase().split(' ').filter(Boolean);
-    const haystack = (item.text + ' ' + item.ordinal + ' ' + (item.role === 'user' ? '提问 user' : '回复 assistant')).toLocaleLowerCase();
-    return terms.every(term => haystack.includes(term));
+    if (!terms.length) return true;
+    const haystack = (item.text + ' ' + item.ordinal + ' ' + (item.role === 'user' ? '提问 user' : '回复 assistant') + ' ' + displayLabels).toLocaleLowerCase();
+    // A directory number is a complete token. #1 must not select #10–#19.
+    // Literal hashtags in the message body remain searchable as before.
+    const missing = terms.filter(term => term !== '#' + item.ordinal && !haystack.includes(term));
+    if (!missing.length) return true;
+    if (!item.truncated || !item.markdown) return false;
+    const full = fullSearchText(item).toLocaleLowerCase();
+    return missing.every(term => full.includes(term));
   }
   /** Literal text segments, never HTML. Center snippets around the first hit. */
   function queryPreview(item, query, max = 160) {
-    const source = normalizeText(item.text || item.preview);
+    let source = normalizeText(item.text || item.preview);
     const terms = [...new Set(normalizeText(query).split(' ').filter(Boolean))];
     if (!terms.length) return [{text: excerpt(source, max), match: false}];
     const escaped = terms.map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     const pattern = new RegExp(escaped.join('|'), 'giu');
-    const first = pattern.exec(source);
-    const chars = Array.from(source), hit = first ? Array.from(source.slice(0, first.index)).length : 0;
-    const start = Math.max(0, hit - 24), end = Math.min(chars.length, start + max);
-    const visible = (start ? '…' : '') + chars.slice(start, end).join('') + (end < chars.length ? '…' : '');
+    let first = pattern.exec(source);
+    if (!first && item.truncated && item.markdown) { source = fullSearchText(item); first = pattern.exec(source); }
+    const hit = first?.index || 0;
+    const before = Array.from(source.slice(Math.max(0,hit - 48),hit)).slice(-24).join('');
+    const start = hit - before.length;
+    const snippet = Array.from(source.slice(start,start + max * 2)).slice(0,max).join('');
+    const visible = (start ? '…' : '') + snippet + (start + snippet.length < source.length ? '…' : '');
     const segments = []; let offset = 0;
     pattern.lastIndex = 0;
     for (const found of visible.matchAll(pattern)) {
@@ -170,7 +194,7 @@
     const start = clamp(Math.floor(index) - Math.floor(count / 2), 0, Math.max(0, total - count));
     return {start, end: Math.min(total, start + count)};
   }
-  function isStarKey(key) { return /^gtn:star:[0-9a-f]{16}:[0-9a-f]{16}$/.test(key); }
+  function isStarKey(key) { return typeof key === 'string' && /^gtn:star:[0-9a-f]{16}:[0-9a-f]{16}$/.test(key); }
   function validateBackup(input, language = 'auto') {
     const message = key => root.GTNextI18n ? root.GTNextI18n.t(key,{},language) : key;
     if (!input || input.format !== 'gpt-timeline-next-bookmarks' || input.version !== 1 || !Array.isArray(input.entries)) {
@@ -188,7 +212,7 @@
     return data;
   }
   const api = Object.freeze({VERSION, HOST_ID, SETTING_PREFIX, STAR_PREFIX, DEFAULTS, hash, clamp, normalizeText, excerpt,
-    normalizeSettings, settingsFromStorage, settingsToStorage, platformFromURL, platformName, scopeFromURL, routeFromURL, starKey, matchesQuery, queryPreview, activeIndex, timelineGeometry, nearestIndex, isDense, nearbyWindow, isStarKey, validateBackup});
+    normalizeSettings, settingsFromStorage, settingsToStorage, platformFromURL, platformName, scopeFromURL, routeFromURL, isConversationStart, starKey, matchesQuery, queryPreview, activeIndex, timelineGeometry, nearestIndex, isDense, nearbyWindow, isStarKey, validateBackup});
   root.GTNextCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

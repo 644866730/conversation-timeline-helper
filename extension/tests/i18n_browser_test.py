@@ -245,6 +245,23 @@ def main():
                     assert area.evaluate('node=>node.scrollWidth<=node.clientWidth+1'), (language, selector)
         run('All eight content languages fit a 350px directory without horizontal overflow', content_layout)
 
+        def short_window(h):
+            for width,height in [(280,560),(320,568),(680,426),(1024,360),(1024,600)]:
+                h.page.set_viewport_size({'width':width,'height':height})
+                for language in LANGUAGES:
+                    h.set_language(language)
+                    for expanded in [False,True]:
+                        if h.ui.locator('.diagnostics').is_visible() != expanded:
+                            h.ui.locator('[data-action=info]').click()
+                        panel=h.ui.locator('.panel')
+                        assert panel.evaluate('n=>n.scrollWidth<=n.clientWidth+1'), (width,height,language)
+                        assert h.ui.locator('.message-list').evaluate('n=>n.clientHeight>=90')
+                        export=h.ui.locator('[data-action=export-markdown]')
+                        export.scroll_into_view_if_needed()
+                        expect(export).to_be_in_viewport()
+                        panel.evaluate('n=>n.scrollTop=0')
+        run('Short windows keep a readable directory and reachable export controls with diagnostics open', short_window)
+
         def popup_layout(h):
             for unsupported in [False, True]:
                 h.popup.evaluate('(value)=>GTNTest.unsupported=value', unsupported)

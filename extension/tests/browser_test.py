@@ -81,6 +81,55 @@ def main():
             page.evaluate("()=>{const b=document.querySelector('#messages'),a=[...b.querySelectorAll('.unit')],w=document.createElement('div');w.dataset.turnKey='compound';w.append(...a);b.replaceChildren(w);}")
             scan();count(2);assert page.evaluate('()=>{const a=GTNextAdapter.collect().items;return a[0].target!==a[1].target;}')
         run('Compound wrapper gets distinct user and assistant targets',compound)
+        def first_prompt():
+            for path in ['uc/guest-1', 'c/assigned-1']:
+                reset(n=1,url='https://chatgpt.com/')
+                key=rows.first.locator('.message-link').get_attribute('data-key')
+                rows.first.locator('.star-button').click()
+                page.evaluate("path=>{__testLocation.href='https://chatgpt.com/'+path;window.dispatchEvent(new PopStateEvent('popstate'));}",path)
+                scan();count(1)
+                assert rows.first.locator('.message-link').get_attribute('data-key')==key
+                expect(rows.first.locator('.star-button')).to_have_attribute('aria-pressed','true')
+                assert not any(k.startswith('gtn:star:') for k in page.evaluate('chrome.storage.local.get(null)'))
+                page.evaluate("GTNFixture.appendPair('Second prompt')")
+                scan();count(2);assert status()['loaded']==4
+                page.evaluate("__testLocation.href='https://chatgpt.com/c/unrelated';window.dispatchEvent(new PopStateEvent('popstate'))")
+                scan();count(0)
+        run('New GPT chat URL preserves first prompt but an unrelated route excludes stale turns',first_prompt)
+        def failed_scope():
+            reset(n=4)
+            page.evaluate('GTNTest.failNextWrite=true')
+            ui.locator('.scope-select').select_option('all')
+            expect(ui.locator('.toast')).to_contain_text('保存失败')
+            expect(ui.locator('.scope-select')).to_have_value('user')
+            count(4)
+            setting('enabled',False)
+            expect(ui.locator('.toast')).to_be_hidden()
+            setting('enabled',True)
+        run('Scope write failure restores the saved choice and disabling hides stale notifications',failed_scope)
+        def boxless():
+            reset(n=0)
+            page.evaluate("""()=>{
+              const list=document.getElementById('messages'),hidden=document.createElement('article');
+              hidden.dataset.turnKey='stale';hidden.hidden=true;list.append(hidden);
+              const root=document.createElement('div');root.className='thread-scroll-container';
+              root.style.cssText='height:420px;overflow:auto';list.append(root);
+              for(let i=0;i<10;i++){
+                const turn=document.createElement('div'),body=document.createElement('section');
+                turn.dataset.turnKey='boxless-'+i;turn.style.display='contents';
+                body.dataset.messageAuthorRole='user';body.dataset.messageId='q-'+i;
+                body.textContent='Question '+i;body.style.height='170px';turn.append(body);root.append(turn);
+              }
+            }""")
+            scan();count(10)
+            rows.nth(6).locator('.message-link').click()
+            expect(rows.nth(6).locator('.message-link')).to_have_attribute('aria-current','true')
+            assert page.evaluate("""()=>{
+              const r=document.querySelector('.thread-scroll-container'),target=r.children[6].firstChild;
+              const y=target.getBoundingClientRect().top-r.getBoundingClientRect().top;
+              return GTNextAdapter.findConversationScroller()===r&&r.scrollTop>0&&y>=0&&y<100;
+            }""")
+        run('Hidden branch and display:contents wrapper use the live inner message scroller',boxless)
         def unknown():
             reset(n=0);page.evaluate("()=>{const n=document.createElement('div');n.dataset.turnKey='unknown';n.textContent='Unlabelled turn';document.querySelector('#messages').append(n);}")
             scan();count(0);expect(ui.locator('.empty')).to_contain_text('还没有识别')
@@ -163,7 +212,7 @@ def main():
             reset(n=2);setting('includeAssistant',True)
             page.evaluate("""()=>{const c=document.querySelector('.assistant .content'),h=document.createElement('h2'),pre=document.createElement('pre'),code=document.createElement('code'),table=document.createElement('table'),a=document.createElement('a');h.textContent='导出专用标题';code.className='language-js';code.textContent='const fence = "```";\\nconsole.log(fence);';pre.append(code);for(const values of [['名称','数值'],['基线','42']]){const row=table.insertRow();for(const value of values)row.insertCell().textContent=value;}a.href='javascript:window.pwned=3';a.textContent='不安全链接';c.append(h,pre,table,a);}""")
             scan();ui.locator('.search-input').fill('导出专用标题');count(1)
-            with page.expect_download() as pending:ui.locator('[data-action=export-markdown]').click()
+            with page.expect_download() as pending:ui.locator('[data-action=export-list]').click()
             download=pending.value;text=Path(download.path()).read_text(encoding='utf-8')
             assert download.suggested_filename.endswith('.md') and '搜索结果，1 条已加载消息' in text
             assert '## 回复 1' in text and '## 提问' not in text and '## 回复 2' not in text
@@ -176,8 +225,25 @@ def main():
             page.locator('.sample-turn.assistant').first.evaluate('(node)=>node.remove()');scan();count(1)
             with page.expect_download() as pending:ui.locator('[data-action=export-markdown]').click()
             text=Path(pending.value.path()).read_text(encoding='utf-8')
-            assert '纯文本缓存' in text and '导出专用标题' in text
-        run('Export of an observed unmounted message explicitly labels plain-text fallback',export_unmounted)
+            assert '## 导出专用标题' in text and '````js\nconst fence' in text and '| 基线 | 42 |' in text
+        run('Unmounted reply exports the complete formatted heading, code and table',export_unmounted)
+        def export_chat():
+            reset(n=0)
+            page.evaluate("""() => {
+              const transcript = document.querySelector('#messages');
+              transcript.innerHTML = '<li data-message-role="user"><div data-content-search-unit-key="q:user">&nbsp;</div><div data-user-message-bubble><p data-user-message-copy><span aria-hidden="true">给我一个下一步计划的详细方案</span></p></div></li>'
+                + '<li data-message-role="assistant"><div data-assistant-markdown-root></div><div data-assistant-markdown-root><h2>分步计划</h2><p>先核对样本</p></div>'
+                + '<div data-assistant-markdown-root><p>再验证结果</p></div><button>复制操作</button></li>';
+            }""")
+            count(1)
+            expect(rows.first).to_contain_text('给我一个下一步计划的详细方案')
+            ui.locator('.search-input').fill('没有匹配项');count(0)
+            expect(ui.locator('[data-action=export-list]')).to_be_disabled()
+            with page.expect_download() as pending:ui.locator('[data-action=export-markdown]').click()
+            text = Path(pending.value.path()).read_text(encoding='utf-8')
+            assert '提问与回复，2 条已加载消息' in text and '复制操作' not in text
+            assert text.index('## 提问 1') < text.index('给我一个下一步计划的详细方案') < text.index('## 回复 1') < text.index('## 分步计划') < text.index('先核对样本') < text.index('再验证结果')
+        run('Whole ChatGPT export includes modern role-marked replies even when the prompt-only search is empty',export_chat)
         def nested_scroll():
             reset();ui.locator('.message-link').nth(5).click();page.wait_for_timeout(80)
             assert page.evaluate('document.querySelector("#sample-scroll").scrollTop')>500 and page.evaluate('window.scrollY')==0
@@ -251,7 +317,8 @@ def main():
             reset();ui.locator('.marker').nth(1).hover();page.mouse.down();page.wait_for_timeout(600);page.mouse.up()
             expect(rows.nth(1).locator('.star-button')).to_have_attribute('aria-pressed','true')
             assert page.evaluate('document.querySelector("#sample-scroll").scrollTop')==0
-            page.wait_for_timeout(850)
+            ui.locator('.marker').nth(3).click()
+            expect(ui.locator('.marker').nth(3)).to_have_attribute('aria-current','true')
         run('Long-press bookmarks without also triggering a jump',long_press)
         def scroll_reuse():
             reset();page.evaluate("globalThis.savedRow=document.querySelector('#gpt-timeline-next-root').shadowRoot.querySelector('.message-row');document.querySelector('#sample-scroll').scrollTop=900")

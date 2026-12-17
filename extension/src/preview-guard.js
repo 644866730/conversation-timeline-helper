@@ -106,7 +106,7 @@
       const live = A.collect(hooks.settings()).items;
       let root = null, desired = null;
       for (const anchor of checkpoint.anchors) {
-        const item = live.find(m => m.key === anchor.key || m.aliases?.includes(anchor.key));
+        const item = globalThis.GTNextNavigationCore.resolveItem(live,anchor.key);
         if (!item?.target?.isConnected) continue;
         root = A.findScrollParent(item.target);
         desired = A.scrollTop(root) + item.target.getBoundingClientRect().top - A.viewportTop(root) - anchor.offset;

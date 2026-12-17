@@ -1,7 +1,7 @@
 /* Read the current ChatGPT conversation document without mounting it or moving the viewport. */
 (function (root) {
   'use strict';
-  const MAX_BYTES = 32 * 1024 * 1024, MAX_NODES = 50000, MAX_TEXT = 120000;
+  const MAX_BYTES = 32 * 1024 * 1024, MAX_NODES = 50000;
   const validId = value => typeof value === 'string' && /^[a-zA-Z0-9_-]{1,256}$/.test(value);
   const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
@@ -47,6 +47,8 @@
     for (let i = 0; i < refs.length; i++) if (typeof refs[i] === 'string' && !keys.has(refs[i])) keys.set(refs[i], '_' + i);
     const ref = (obj, name) => obj?.[keys.get(name)];
     const field = (obj, name) => refs[ref(obj, name)];
+    const publicContent = root.GTNextPublicContent || (typeof require === 'function' && require('./public-content.js'));
+    const reader = publicContent.create(field, index => refs[index]);
     const resolve = (obj, name) => ref(obj, name) === -5 ? null : field(obj, name);
     for (const graph of refs) {
       if (!record(graph) || (field(graph, 'conversation_id') ?? field(graph, 'id')) !== conversation) continue;
@@ -68,7 +70,7 @@
         }
       }
       const path = [], seen = new Map();
-      let cursor = start, complete = false, previous = null, textBudget = 8 * 1024 * 1024;
+      let cursor = start, complete = false, previous = null;
       while (validId(cursor) && seen.size < MAX_NODES) {
         if (seen.has(cursor)) {
           // Keep only the unambiguous suffix leading into a malformed cycle.
@@ -80,25 +82,15 @@
         seen.set(cursor, path.length);
         const msg = field(node, 'message'), meta = field(msg, 'metadata'), content = field(msg, 'content');
         const role = field(field(msg, 'author'), 'role'), channel = field(msg, 'channel'), recipient = field(msg, 'recipient');
-        const kind = field(content, 'content_type'), publicText = kind === 'text' || kind === 'multimodal_text';
+        const kind = field(content, 'content_type'), publicText = publicContent.supports(kind,role === 'assistant');
         const hidden = field(meta, 'is_visually_hidden_from_conversation') || field(meta, 'is_user_system_message') ||
           field(meta, 'is_user_system') || field(meta, 'is_tool_output');
         if (publicText && !hidden && (!recipient || recipient === 'all') &&
             (role === 'user' || (role === 'assistant' && (!channel || channel === 'final')))) {
-          const parts = field(content, 'parts'), limit = Math.min(MAX_TEXT, Math.max(160, textBudget));
-          let text = '', truncated = false;
-          for (const part of Array.isArray(parts) ? parts : []) {
-            const value = refs[part];
-            if (typeof value !== 'string' || !value || (role === 'assistant' && /^\s*::[^\s{]{1,48}\{/.test(value))) continue;
-            const room = limit - text.length;
-            if (text) text += '\n'.slice(0, room);
-            truncated ||= value.length > limit - text.length;
-            text += value.slice(0, limit - text.length);
-            if (truncated) break;
-          }
-          textBudget -= text.length;
+          const body = reader.body(content, role === 'assistant');
+          const text = role === 'assistant' ? reader.citations(body,field(meta,'content_references') || field(meta,'citations')) : body;
           const msgId = field(msg, 'id');
-          path.push({role, ids: validId(msgId) && msgId !== cursor ? [msgId, cursor] : [cursor], text, truncated});
+          path.push({role, ids: validId(msgId) && msgId !== cursor ? [msgId, cursor] : [cursor], text});
         }
         const parent = resolve(node, 'parent');
         if (!validId(parent)) {
@@ -141,7 +133,7 @@
   async function load(anchor, signal, includeTail) {
     const href = location.href, route = location.pathname, conversation = route.replace(/\/$/, '').split('/').pop();
     const cursors = new Set(), acceptedIds = new Set(), reverse = [];
-    let cursor = anchor, complete = false, includesTip = false, visited = 0, budget = 8 * 1024 * 1024;
+    let cursor = anchor, complete = false, includesTip = false, visited = 0;
     while (validId(cursor) && !cursors.has(cursor) && visited < MAX_NODES && cursors.size < 256) {
       if (signal.aborted || location.pathname !== route) throw new Error('Conversation changed');
       const url = messageURL(href, cursor);
@@ -162,9 +154,6 @@
       if (older.some(m => m.ids.some(id => acceptedIds.has(id)))) break;
       for (const message of older) {
         for (const id of message.ids) acceptedIds.add(id);
-        const limit = Math.max(160, budget);
-        if (message.text.length > limit) { message.text = message.text.slice(0, limit); message.truncated = true; }
-        budget -= message.text.length;
         reverse.push(message);
       }
       visited += page.visited;
@@ -177,10 +166,9 @@
       if (msg.role === 'user') turnKey = msg.ids[0];
       const last = messages.at(-1);
       if (msg.role === 'assistant' && last?.role === 'assistant' && last.turnKey === turnKey && turnKey) {
+        if (!last.parts) { last.parts = [{ids:last.ids, text:last.text}]; last.text = ''; }
+        last.parts.push({ids:msg.ids, text:msg.text});
         last.ids = [...new Set([...last.ids, ...msg.ids])].slice(0, 32);
-        const joined = [last.text, msg.text].filter(Boolean).join('\n\n');
-        last.text = joined.slice(0, MAX_TEXT);
-        last.truncated ||= msg.truncated || joined.length > MAX_TEXT;
       } else messages.push({...msg, turnKey});
     }
     return {messages, complete: complete && (!includeTail || includesTip)};

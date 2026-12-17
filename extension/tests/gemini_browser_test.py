@@ -243,6 +243,83 @@ def main():
             assert h.page.evaluate('GF.seekMessages') == 0
         run('Mounted message navigation uses the inner Gemini scroller without React helper', mounted)
 
+        def shared_bottom(h):
+            # Both last entries are too close to the bottom to reach the top anchor.
+            question = h.rows.nth(14).locator('.message-link')
+            reply = h.rows.nth(15).locator('.message-link')
+            for row in [reply, question]:
+                row.click()
+                h.wait_success()
+                h.scan()
+                expect(row).to_have_attribute('aria-current', 'true')
+                assert h.page.evaluate('Math.abs(GF.root.scrollHeight-GF.root.clientHeight-GF.root.scrollTop)<=2')
+            before = h.top()
+            for key, value in [('language', 'en'), ('theme', 'dark'), ('side', 'left')]:
+                h.setting(key, value)
+                expect(question).to_have_attribute('aria-current', 'true')
+                assert abs(h.top()-before) <= 2
+            h.rows.nth(2).locator('.message-link').click()
+            h.wait_success()
+            h.ui.locator('.return-reading').click()
+            h.wait_success()
+            h.scan()
+            assert abs(h.top()-before) <= 2
+            expect(question).to_have_attribute('aria-current', 'true')
+            h.page.evaluate('GF.root.scrollTop=0')
+            h.scan()
+            expect(h.rows.first.locator('.message-link')).to_have_attribute('aria-current', 'true')
+        run('Gemini shares one physical end but keeps the selected row through rescan and Back', shared_bottom)
+
+        def late_id_bookmark(h):
+            h.page.evaluate("""() => {
+              GF.root.innerHTML = '<user-query><div class="query-text-line">继续</div></user-query>';
+              GF.stars = async () => Object.entries(await chrome.storage.local.get(null)).filter(([k]) => GTNextCore.isStarKey(k));
+            }""")
+            h.send('GTN_RESET_INDEX')
+            h.rows.first.locator('.star-button').click()
+            before = h.page.evaluate('GF.stars()')
+            assert len(before) == 1
+            h.page.evaluate("""() => {
+              const first = GF.root.firstElementChild, copy = first.cloneNode(true);
+              first.setAttribute('data-message-id', 'original');
+              GF.root.prepend(copy);
+            }""")
+            h.scan()
+            h.page.wait_for_function("""async old => {
+              const stars = await GF.stars();
+              return stars.length === 1 && stars[0][0] !== old;
+            }""", arg=before[0][0])
+            after = h.page.evaluate('GF.stars()')
+            assert after[0][1] == before[0][1]
+            h.send('GTN_RESET_INDEX')
+            expect(h.rows).to_have_count(2)
+            expect(h.rows.first.locator('.star-button')).to_have_attribute('aria-pressed', 'false')
+            expect(h.rows.last.locator('.star-button')).to_have_attribute('aria-pressed', 'true')
+            h.rows.last.locator('.star-button').click()
+            assert h.page.evaluate('GF.stars()') == []
+            h.rows.first.locator('.star-button').click()
+            snapshot = h.page.evaluate('GF.stars()')
+            h.page.evaluate("""() => {
+              GTNTest.failNextWrite = true;
+              GF.root.firstElementChild.setAttribute('data-message-id', 'other');
+            }""")
+            h.scan()
+            h.page.wait_for_function('() => !GTNTest.failNextWrite')
+            assert h.page.evaluate('GF.stars()') == snapshot
+            expect(h.rows.first.locator('.star-button')).to_have_attribute('aria-pressed', 'true')
+        run('A late ID keeps the original star after a duplicate and reset, preserving the old record on write failure', late_id_bookmark, count=0)
+
+        def repeat_click(h):
+            before = h.top()
+            for _ in range(3):
+                h.rows.nth(14).locator('.message-link').click()
+                h.wait_success()
+            h.ui.locator('.return-reading').click()
+            h.wait_success()
+            assert abs(h.top()-before) <= 2
+            expect(h.ui.locator('.return-reading')).to_be_disabled()
+        run('Repeated clicks at a clamped position leave only one Back entry', repeat_click)
+
         def restore_old_node(h):
             old_key = h.rows.first.locator('.message-link').get_attribute('data-key')
             h.page.evaluate("""()=>{GF.oldPrompt=document.querySelector('main user-query');for(const turn of Array.from(GF.root.querySelectorAll('.conversation-container')).slice(0,4))turn.remove();GF.root.scrollTop=GF.root.scrollHeight;}""")
@@ -323,6 +400,42 @@ def main():
             expect(h.rows.first.locator('.star-button')).to_have_attribute('aria-pressed', 'false')
         run('Gemini new-chat route uses memory-only bookmarks', ephemeral)
 
+        def transient_star(h):
+            h.route('pending', count=1, url='https://gemini.google.com/app')
+            star = h.rows.first.locator('.star-button')
+            star.click()
+            h.page.evaluate("""()=>{__geminiLocation.href='https://gemini.google.com/app/saved-chat';
+                window.dispatchEvent(new PopStateEvent('popstate'));}""")
+            h.scan()
+            expect(star).to_have_attribute('aria-pressed', 'true')
+            assert not any(k.startswith('gtn:star:') for k in h.page.evaluate('chrome.storage.local.get(null)'))
+            star.click()
+            expect(star).to_have_attribute('aria-pressed', 'false')
+            star.click()
+            assert len([k for k in h.page.evaluate('chrome.storage.local.get(null)') if k.startswith('gtn:star:')]) == 1
+            h.route('next', count=1)
+            expect(star).to_have_attribute('aria-pressed', 'false')
+        run('An early star survives URL assignment in memory and can be removed or saved explicitly', transient_star)
+
+        def media_labels(h):
+            h.page.evaluate("""()=>{
+                const photo=document.createElement('img'); photo.alt='Fixture photo';
+                photo.src='data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+                document.querySelector('model-response .markdown').replaceChildren(photo);
+            }""")
+            h.scan()
+            for language in ['zh-CN','zh-TW','en','ja','ko','fr','es','de']:
+                h.setting('language',language)
+                label=h.page.evaluate("lang=>GTNextI18n.t('[图片]',{},lang)",language)
+                h.ui.locator('.search-input').fill(label)
+                expect(h.rows).to_have_count(1)
+                expect(h.rows.first.locator('mark')).to_have_text(label)
+                expect(h.rows.first).to_contain_text('Fixture photo')
+            h.page.evaluate("document.querySelector('model-response img').alt='Updated photo'")
+            h.ui.locator('.search-input').fill('Updated photo')
+            expect(h.rows).to_have_count(1)
+        run('Image-only answers use the visible translated label and track updated alt text', media_labels)
+
         def promote_first_prompt(h, temporary, stable):
             h.route('first-prompt', count=1, url=temporary)
             assert not h.send()['persistentBookmarks']
@@ -360,7 +473,7 @@ def main():
             h.ui.locator('.search-input').fill('OnlyGeminiExport123')
             expect(h.rows).to_have_count(1)
             with h.page.expect_download() as pending:
-                h.ui.locator('[data-action=export-markdown]').click()
+                h.ui.locator('[data-action=export-list]').click()
             download = pending.value
             text = Path(download.path()).read_text(encoding='utf-8')
             assert download.suggested_filename.lower().startswith('gemini-'), download.suggested_filename
@@ -368,6 +481,30 @@ def main():
             assert '```js\nconsole.log("Gemini");\nconst answer = 42;\n```' in text
             assert '## 提问' not in text
         run('Filtered Gemini Markdown export uses platform filename and preserves code', export)
+
+        def export_chat(h):
+            h.page.evaluate("""() => {
+              const turn = document.createElement('share-turn-viewer');
+              turn.innerHTML = '<user-query><span class="quoted-text">引用材料</span><div class="file-preview-container">报告.pdf</div>'
+                + '<div class="query-text"><h5 class="screen-reader-user-query-label">你说 介绍一下这个数据集</h5>'
+                + '<p class="query-text-line" aria-hidden="true">介绍一下这个数据集</p></div></user-query>'
+                + '<response-container><message-content><div class="markdown"><h2>数据集说明</h2><p>共有五种类别。</p></div></message-content></response-container>';
+              GF.root.append(turn);
+            }""")
+            h.ui.locator('.scope-select').select_option('user')
+            h.ui.locator('.search-input').fill('这个数据集')
+            expect(h.rows).to_have_count(1)
+            expect(h.rows.first).to_contain_text('介绍一下这个数据集')
+            h.ui.locator('.marker').last.hover()
+            expect(h.ui.locator('.timeline-tooltip.visible')).to_contain_text('介绍一下这个数据集')
+            with h.page.expect_download() as pending:
+                h.ui.locator('[data-action=export-markdown]').click()
+            text = Path(pending.value.path()).read_text(encoding='utf-8')
+            assert '提问与回复，2 条已加载消息' in text and text.count('介绍一下这个数据集') == 1, text
+            assert text.index('## 提问 1') < text.index('## 回复 1') < text.index('## 数据集说明') < text.index('共有五种类别。')
+            for other in ['报告.pdf', '引用材料', '你说', '非文本']:
+                assert other not in text, text
+        run('Whole Gemini export and tooltip use the visible prompt and shared response body', export_chat, count=0)
 
         def preview(h):
             h.page.evaluate('GF.root.scrollTop=1000')

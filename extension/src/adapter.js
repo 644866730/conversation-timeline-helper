@@ -15,15 +15,20 @@
     {name: 'data-turn-assistant', role: 'assistant', selector: '[data-turn="assistant"]', priority: 90},
     {name: 'legacy-user', role: 'user', selector: '[data-message-author-role="user"]', priority: 85},
     {name: 'legacy-assistant', role: 'assistant', selector: '[data-message-author-role="assistant"]', priority: 85},
-    {name: 'user-bubble', role: 'user', selector: '[data-user-message-bubble="true"]', priority: 70}
+    {name: 'message-role-user', role: 'user', selector: '[data-message-role="user"]', priority: 85},
+    {name: 'message-role-assistant', role: 'assistant', selector: '[data-message-role="assistant"]', priority: 85},
+    {name: 'user-bubble', role: 'user', selector: '[data-user-message-bubble]:not([data-user-message-bubble="false"])', priority: 70},
+    {name: 'assistant-body', role: 'assistant', selector: '[data-assistant-markdown-root], [data-assistant-markdown], [data-markdown-text-style="assistant-message"], [data-turn-key] [data-response-body], [data-testid^="conversation-turn-"] [data-response-body]', priority: 65},
+    {name: 'assistant-prose', role: 'assistant', selector: ':is([data-turn-key],[data-testid^="conversation-turn-"]) .markdown.prose', priority: 50}
   ];
   const GEMINI_MARKERS = [
     {name:'gemini-user',role:'user',selector:'user-query',priority:120},
     {name:'gemini-assistant',role:'assistant',selector:'model-response',priority:120},
-    {name:'gemini-user-fallback',role:'user',selector:'.user-query-bubble-with-background',priority:70},
-    {name:'gemini-assistant-fallback',role:'assistant',selector:'model-response-content',priority:70}
+    {name:'gemini-user-fallback',role:'user',selector:'user-query-content, .user-query-bubble-with-background',priority:70},
+    {name:'gemini-assistant-fallback',role:'assistant',selector:'response-container, model-response-content',priority:70},
+    {name:'gemini-message-content',role:'assistant',selector:'share-turn-viewer message-content, .conversation-container message-content, :is(share-turn-viewer,.conversation-container) .markdown-main-panel',priority:60}
   ];
-  const TURN_SELECTOR = '[data-turn-key], [data-testid^="conversation-turn-"], [data-turn="user"], [data-turn="assistant"], user-query, model-response';
+  const TURN_SELECTOR = '[data-turn-key], [data-testid^="conversation-turn-"], [data-turn="user"], [data-turn="assistant"], [data-message-role="user"], [data-message-role="assistant"], user-query, model-response';
   const MESSAGE_SELECTOR = TURN_SELECTOR + ', [data-message-author-role], [data-content-search-unit-key]';
   const CHATGPT_SCROLL = '.thread-scroll-container';
   const CHATGPT_TAIL = 'button[class~="group/scroll-to-bottom"]';
@@ -31,12 +36,123 @@
   const CHATGPT_TURNS = MESSAGE_SELECTOR + ', [data-chatgpt-search-unit-key]';
   const CHATGPT_STREAMING = '[data-is-streaming="true"]';
   const CHATGPT_BUSY = '[role="status"][aria-busy="true"], [data-response-body][aria-busy="true"]';
-  const CHATGPT_REPLY = '[data-response-body], [data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":assistant"]';
+  const CHATGPT_REPLY = '[data-response-body], [data-message-author-role="assistant"], [data-message-role="assistant"], [data-assistant-markdown-root], [data-content-search-unit-key$=":assistant"], [data-chatgpt-search-unit-key$=":assistant"]';
   const CHATGPT_PROMPT = ROLE_MARKERS.filter(rule => rule.role === 'user').map(rule => rule.selector).join(',');
   const GEMINI_HISTORY = 'infinite-scroller[data-test-id="chat-history-container"], infinite-scroller.chat-history, [data-test-id="chat-history-container"].chat-history';
   const EXCLUDED = 'nav, aside, [role="navigation"], [role="dialog"], [inert], form, [contenteditable="true"], #' + C.HOST_ID;
+  const TEXT_SKIP = 'script,style,noscript,template,iframe,mat-icon,gem-icon,gem-icon-button,[role="toolbar"],[hidden],[inert],.sr-only,.cdk-visually-hidden,.visually-hidden,.screen-reader-user-query-label,form,textarea,[contenteditable="true"],[contenteditable="plaintext-only"]';
+  const FILE_CARD = 'user-query-file-preview,user-query-file-carousel,.attachment-container,[data-testid="file-attachment"],[data-testid="attachment"]';
+  const USER_CONTEXT = '.quoted-text,.quoted-message,[data-testid="quoted-message"],[data-testid="quoted-text"],[data-testid="reply-to-context"],.reply-to-context,.file-preview-container,' + FILE_CARD;
+  const ASSISTANT_CONTEXT = 'model-thoughts,model-thoughts-v2,[data-testid="thinking-block"],[data-message-author-role="tool"],[data-message-author-role="system"],response-container-header,.response-container-header,message-actions,.response-actions,[data-testid="message-actions"]';
+  const CITATION = 'sup,cite,source-footnote,source-inline-chip,source-chip,source-card,.source-card,[data-citation-index],[data-testid*="citation"],[data-testid*="source"],[data-source-url],.citation,.citation-chip,.source-chip';
+  const USER_TEXT = '[data-user-message-copy],.query-text-line,.whitespace-pre-wrap';
+  const USER_BODY = USER_TEXT + ',.query-text,.user-query-bubble-with-background,[data-user-message-bubble]:not([data-user-message-bubble="false"])';
+  const ASSISTANT_BODY = 'message-content,.markdown-main-panel,.markdown,[class~="prose"],[data-assistant-markdown-root],[data-assistant-markdown],[data-markdown-text-style="assistant-message"],[data-response-body]';
+  const ROLE_TURN = {user:'user-query,[data-turn="user"],[data-message-role="user"]',
+    assistant:'model-response,[data-turn="assistant"],[data-message-role="assistant"]'};
+  const copyDocument = document.implementation.createHTMLDocument('');
+  let bitmapCache = new WeakMap();
+  const rasterURL = /^data:image\/(?:png|jpeg|gif|webp|avif);base64,/i;
+  function webURL(value) {
+    if (!value) return '';
+    try {
+      const url = new URL(value, document.baseURI);
+      return ['https:','http:'].includes(url.protocol) ? url.href : '';
+    } catch { return ''; }
+  }
+  // Keep pixels already available to this tab. The print page can render these
+  // offline. A cross-origin image that disallows pixel access keeps its source link.
+  function imageSource(node) {
+    const canvas = node.localName === 'canvas';
+    const src = canvas ? '' : node.currentSrc || node.getAttribute('src') || '';
+    if (rasterURL.test(src)) return src;
+    if (!canvas && (!node.complete || !node.naturalWidth)) return webURL(src);
+    const previous = bitmapCache.get(node);
+    if (!canvas && previous?.src === src) return previous.result;
+    let result = webURL(src);
+    try {
+      const buffer = canvas ? node : document.createElement('canvas');
+      if (!canvas) {
+        buffer.width = node.naturalWidth; buffer.height = node.naturalHeight;
+        buffer.getContext('2d').drawImage(node, 0, 0);
+      }
+      const data = buffer.toDataURL('image/png');
+      if (rasterURL.test(data)) result = data;
+    } catch { /* Cross-origin pixels can only be referenced by their source. */ }
+    if (!canvas) bitmapCache.set(node, {src, result});
+    return result;
+  }
+  // Serialize diagram geometry and labels, without scripts, external resources
+  // or event handlers. SVG images retain vector detail in the browser's PDF.
+  const svgTags = new Set('svg g defs symbol clipPath mask marker path line polyline polygon rect circle ellipse text tspan title desc use linearGradient radialGradient stop'.split(' '));
+  const svgAttrs = new Set('id x y x1 y1 x2 y2 dx dy cx cy r rx ry width height d points viewBox preserveAspectRatio transform offset gradientUnits gradientTransform markerWidth markerHeight refX refY orient markerUnits textLength lengthAdjust'.split(' '));
+  const svgStyles = 'color fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray stroke-linejoin stroke-linecap opacity font-family font-size font-weight text-anchor dominant-baseline marker-start marker-mid marker-end clip-path stop-color'.split(' ');
+  function diagramImage(svg) {
+    const labels = query(svg,'title,desc,text,foreignObject').map(e => e.textContent.trim()).filter(Boolean);
+    if (!labels.length && !svg.matches('[role="img"],figure svg,.mermaid svg')) return null;
+    function clone(node) {
+      if (node.nodeType === Node.TEXT_NODE) return copyDocument.createTextNode(node.nodeValue);
+      if (node.nodeType !== Node.ELEMENT_NODE) return null;
+      const tag = node.localName;
+      if (tag === 'foreignObject') {
+        const label = copyDocument.createElementNS(svg.namespaceURI,'text');
+        label.setAttribute('x',node.getAttribute('x') || '0');
+        label.setAttribute('y',String((parseFloat(node.getAttribute('y')) || 0) + 14));
+        label.textContent = node.textContent.trim();
+        return label;
+      }
+      if (!svgTags.has(tag)) return null;
+      const out = copyDocument.createElementNS(svg.namespaceURI,tag), style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden') return null;
+      for (const a of node.attributes) {
+        if (svgAttrs.has(a.name)) out.setAttribute(a.name,a.value);
+        else if (tag === 'use' && a.localName === 'href' && /^#[\w:.-]+$/.test(a.value)) out.setAttribute('href',a.value);
+      }
+      for (const key of svgStyles) {
+        const v = style.getPropertyValue(key);
+        if (v && (!v.includes('url(') || /^url\(["']?#[\w:.-]+["']?\)$/.test(v))) out.setAttribute(key,v);
+      }
+      for (const child of node.childNodes) { const kept = clone(child); if (kept) out.append(kept); }
+      return out;
+    }
+    const graphic = clone(svg);
+    if (!graphic) return null;
+    if (!graphic.hasAttribute('viewBox')) {
+      const {width,height} = svg.getBoundingClientRect();
+      if (width && height) graphic.setAttribute('viewBox','0 0 '+width+' '+height);
+    }
+    const img = copyDocument.createElement('img');
+    img.alt = svg.getAttribute('aria-label') || labels.join(' · ');
+    img.setAttribute('data-gtn-image','data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(graphic)));
+    return img;
+  }
+  function mathText(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue.trim();
+    if (node.nodeType !== Node.ELEMENT_NODE || node.matches('annotation,annotation-xml')) return '';
+    const parts = Array.from(node.childNodes).map(mathText).filter(Boolean);
+    const [a = '',b = '',c = ''] = parts;
+    switch (node.localName) {
+      case 'mfrac': return '\\frac{'+a+'}{'+b+'}';
+      case 'msqrt': return '\\sqrt{'+parts.join(' ')+'}';
+      case 'mroot': return '\\sqrt['+b+']{'+a+'}';
+      case 'msup': return '{'+a+'}^{'+b+'}';
+      case 'msub': return '{'+a+'}_{'+b+'}';
+      case 'msubsup': return '{'+a+'}_{'+b+'}^{'+c+'}';
+      case 'mover': return '\\overset{'+b+'}{'+a+'}';
+      case 'munder': return '\\underset{'+b+'}{'+a+'}';
+      case 'mtable': return '\\begin{matrix}'+parts.join(' \\\\ ')+'\\end{matrix}';
+      case 'mtr': return parts.join(' & ');
+      default: return parts.join(' ');
+    }
+  }
   let cache = new WeakMap();
-  function invalidateTextCache() { cache = new WeakMap(); }
+  function invalidateTextCache(records) {
+    if (!records) { cache = new WeakMap(); return; }
+    for (const {target} of records) {
+      if (target?.localName === 'img') bitmapCache.delete(target);
+      for (let node = target; node; node = node.parentElement) cache.delete(node);
+    }
+  }
 
   function query(scope, selector) { try { return Array.from(scope.querySelectorAll(selector)); } catch { return []; } }
   function validateSelector(selector, language = 'auto') {
@@ -46,6 +162,11 @@
   }
   function rendered(element) {
     if (!element.isConnected || element.closest('[hidden], [aria-hidden="true"], ' + EXCLUDED)) return false;
+    if (getComputedStyle(element).display === 'contents') {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length > 0;
+    }
     // checkVisibility intentionally keeps content-visibility:auto off-screen turns.
     if (typeof element.checkVisibility === 'function' && !element.checkVisibility({checkVisibilityCSS: true, contentVisibilityAuto: false})) return false;
     if (getComputedStyle(element).visibility === 'hidden') return false;
@@ -57,15 +178,16 @@
     // Local fixture/demo support without weakening the manifest's host boundary.
     if (inferredBody !== document.body) {
       inferredBody = document.body;
-      inferredPlatform = document.querySelector('chat-window user-query, chat-window model-response, [data-test-id="chat-history-container"] user-query, [data-test-id="chat-history-container"] model-response') ? 'gemini' : 'chatgpt';
+      inferredPlatform = document.querySelector('chat-window, share-turn-viewer, infinite-scroller[data-test-id="chat-history-container"]') ? 'gemini' : 'chatgpt';
     }
     return inferredPlatform;
   }
   function chooseScope() {
     if (platform() === 'gemini') {
-      const candidates = query(document,GEMINI_HISTORY + ', chat-window, chat-window-content');
+      const candidates = query(document,GEMINI_HISTORY + ', chat-window, chat-window-content, share-viewer');
       const visible = candidates.filter(rendered);
-      const withTurns = visible.find(node => node.querySelector('user-query,model-response'));
+      const withTurns = visible.find(node => node.matches(GEMINI_HISTORY + ', share-viewer') && node.querySelector('user-query,model-response,response-container')) ||
+        visible.find(node => node.querySelector('user-query,model-response,response-container'));
       if (withTurns) return withTurns;
       if (visible.length) return visible[0];
     }
@@ -80,84 +202,168 @@
     }
     return best || visible[0] || document.body;
   }
-  function isOwnTurn(rootNode, child) {
-    if (!rootNode.matches(TURN_SELECTOR)) return true;
-    return child.closest(TURN_SELECTOR) === rootNode;
-  }
-  /** Extract text without action buttons, hidden tooltips, scripts or editable drafts. */
-  function cleanText(element) {
-    const raw = element.textContent || '';
-    const mediaCount = element.querySelectorAll('img, audio, video, canvas').length;
-    const mediaLabel = Array.from(element.querySelectorAll('img[alt]'), image => image.getAttribute('alt')).join('|');
-    const previous = cache.get(element);
-    if (previous && previous.raw === raw && previous.mediaCount === mediaCount && previous.mediaLabel === mediaLabel) return previous.text;
-    const copy = element.cloneNode(true);
-    copy.querySelectorAll('script, style, noscript, button, svg, mat-icon, gem-icon, [role="button"], [role="toolbar"], [aria-hidden="true"], [hidden], .sr-only, .cdk-visually-hidden, .visually-hidden, .screen-reader-user-query-label, form, textarea, [contenteditable="true"]').forEach(node => node.remove());
-    // Do not merge neighboring block text into a single unsearchable word.
-    copy.querySelectorAll('p, div, li, pre, h1, h2, h3, h4, h5, h6, tr, br').forEach(node => node.append(document.createTextNode(' ')));
-    let text = C.normalizeText(copy.textContent), placeholder = null;
-    if (!text) {
-      const descriptions = Array.from(element.querySelectorAll('img[alt]')).map(img => C.normalizeText(img.getAttribute('alt'))).filter(Boolean);
-      if (descriptions.length) { placeholder={key:'[图片]',detail:descriptions.join(' / ')}; text = '[图片] ' + placeholder.detail; }
-      else if (mediaCount) { placeholder={key:'[图片、音频或其他非文本消息]',detail:''}; text = placeholder.key; }
-      else { placeholder={key:'[非文本消息或内容尚未呈现]',detail:''}; text = placeholder.key; }
+  // Read the same painted message subtree for search, previews and Markdown. Some
+  // sites give the screen reader a separate label and mark the visible text aria-hidden.
+  function readBody(element, role) {
+    const bodySelector = role === 'user' ? USER_BODY : ASSISTANT_BODY;
+    const skip = TEXT_SKIP + ',' + (role === 'user' ? USER_CONTEXT : ASSISTANT_CONTEXT);
+    let composed = false, includeVisualCopy = false;
+    function copy(node, inBody) {
+      if (node.nodeType === Node.TEXT_NODE) return copyDocument.createTextNode(node.nodeValue);
+      if (node.nodeType !== Node.ELEMENT_NODE || node.matches(skip)) return null;
+      const style = getComputedStyle(node);
+      if (style.display === 'none' || style.visibility === 'hidden' || style.contentVisibility === 'hidden') return null;
+      const marked = node.matches(bodySelector);
+      const citation = role === 'assistant' && (node.closest(CITATION) || node.querySelector(CITATION));
+      const replyControl = role === 'assistant' && (citation || node.querySelector('a[href],img:not([aria-hidden="true"]),pre,table,[data-response-body]') || marked);
+      if (node.matches('button,[role="button"]') && !replyControl && !(role === 'user' && (marked || node.querySelector(USER_BODY) ||
+          (inBody && node.matches('[role="button"]:not(button):not([aria-label]):not([title])'))))) return null;
+      if (node.getAttribute('aria-hidden') === 'true' && !(includeVisualCopy || inBody || marked || node.querySelector(bodySelector))) return null;
+      if (node.localName === 'svg') {
+        if (role !== 'assistant' || node.getAttribute('aria-hidden') === 'true') return null;
+        return diagramImage(node);
+      }
+      const result = copyDocument.importNode(node, false);
+      for (const name of ['data-gtn-image','data-gtn-source','data-gtn-math','data-gtn-pre-wrap']) result.removeAttribute(name);
+      if (style.whiteSpace.startsWith('pre') || style.whiteSpace === 'break-spaces') result.setAttribute('data-gtn-pre-wrap','');
+      if (node.matches('img,canvas')) {
+        result.setAttribute('data-gtn-image', imageSource(node));
+        if (node.localName === 'img') result.setAttribute('data-gtn-source',webURL(node.currentSrc || node.getAttribute('src')));
+      }
+      if (node.matches('.katex,.katex-display,math,[data-math],[data-formula],mjx-container')) {
+        const math = node.matches('math') ? node : node.querySelector('math');
+        const formula = node.getAttribute('data-math') || node.getAttribute('data-formula') ||
+          node.querySelector('annotation[encoding="application/x-tex"]')?.textContent || node.getAttribute('alttext') || node.getAttribute('aria-label') ||
+          (math && mathText(math));
+        if (formula) {
+          result.setAttribute('data-gtn-math',node.matches('.katex-display,.math-block,[display="block"],[display="true"]') ? 'block' : 'inline');
+          result.textContent = formula;
+          return result;
+        }
+      }
+      let children = node.childNodes;
+      if (node.shadowRoot) { composed = true; children = node.shadowRoot.childNodes; }
+      if (node.localName === 'slot') {
+        const assigned = node.assignedNodes({flatten:true});
+        if (assigned.length) children = assigned;
+      }
+      for (const child of children) {
+        const kept = copy(child, inBody || marked);
+        if (kept) result.appendChild(kept);
+      }
+      if (citation && !result.textContent.trim()) result.textContent = node.getAttribute('aria-label') || node.title || '';
+      return result;
     }
-    // Cap unusually large generated blocks in the in-memory search index.
-    if (text.length > 120000) text = text.slice(0, 120000) + ' … [索引已截断]';
-    cache.set(element, {raw, mediaCount, mediaLabel, text, placeholder});
-    return text;
-  }
-  function preferredTextNode(element, role) {
-    const gemini = platform() === 'gemini';
-    const selectors = role === 'user'
-      ? [...(gemini ? ['.query-text','user-query-content'] : []), '[data-user-message-bubble="true"]', '.whitespace-pre-wrap']
-      : [...(gemini ? ['.markdown-main-panel','message-content','.markdown','model-response-content'] : []), '[data-markdown-text-style="assistant-message"]', '[data-message-author-role="assistant"]', '.markdown', '[class~="prose"]'];
-    for (const selector of selectors) {
-      const visibleNodes = query(element, selector).filter(node => isOwnTurn(element, node) && rendered(node));
-      const child = visibleNodes[0];
-      if (child) {
-        // A compound assistant may have multiple markdown blocks; preserve all of them.
-        if (role === 'assistant' && visibleNodes.length > 1) continue;
-        return child;
+    let tree = copy(element, false);
+    if (!tree) return {nodes:[], composed};
+    if (!C.normalizeText(tree.textContent) && element.querySelector('[aria-hidden="true"]')) {
+      includeVisualCopy = true;
+      tree = copy(element, false);
+    }
+    // Take all independent body blocks. An empty shell before a populated
+    // sibling must never decide the result for a whole message.
+    // The assistant's Markdown is often only one block between sources, figures
+    // and a closing paragraph. The role-owned subtree keeps their document order.
+    for (const selector of role === 'user' ? [USER_TEXT, bodySelector] : []) {
+      const nodes = tree.matches(selector) ? [tree] : query(tree,selector).filter(node => !node.parentElement?.closest(selector));
+      if (nodes.some(node => C.normalizeText(node.textContent))) return {nodes, composed};
+    }
+    if (role === 'user' && platform() === 'gemini' && !C.normalizeText(tree.textContent)) {
+      // Some layouts leave only Gemini's explicit screen-reader copy during hydration.
+      const label = query(element,'.screen-reader-user-query-label').find(node => !node.closest('[hidden],[inert],' + USER_CONTEXT));
+      const match = C.normalizeText(label?.textContent).match(/^(?:You said\b|[你您][说說]|Vous avez dit\b|Du hast gesagt\b|Has dicho\b)\s*[:：]?\s*(.+)$/iu);
+      if (match?.[1].trim() && !/^[:：.\s…]+$/.test(match[1])) {
+        tree.textContent = match[1].trim();
+        return {nodes:[tree], composed, abbreviated:/…$|\.\.\.$/.test(tree.textContent)};
       }
     }
-    return element;
+    return {nodes:[tree], composed};
+  }
+  /** Extract text without action buttons, hidden tooltips, scripts or editable drafts. */
+  function cleanText(element, role, language = 'auto') {
+    // Prompt markup can change without changing textContent (for example an
+    // attachment placeholder being replaced by the actual message body).
+    const raw = (role === 'user' ? element.innerHTML : element.textContent) || '';
+    const previous = cache.get(element);
+    // An image-only answer is complete content. Rebuilding its encoded
+    // Markdown on every scroll can cost more than reading the entire thread.
+    // Pending shells and live canvas/shadow content still need a fresh read.
+    if (previous && (!previous.placeholder || previous.staticMedia) && !previous.composed &&
+        previous.role === role && previous.raw === raw && previous.language === language) return previous.text;
+    const {nodes, composed, abbreviated} = readBody(element, role);
+    const markdown = abbreviated ? '' : markdownFor(nodes, language);
+    let text = C.normalizeText(nodes.map(copy => {
+      // Do not merge neighboring block text into a single unsearchable word.
+      copy.querySelectorAll('p, div, li, pre, h1, h2, h3, h4, h5, h6, tr, th, td, br, figure, figcaption, caption').forEach(node => {
+        node.prepend(document.createTextNode(' ')); node.append(document.createTextNode(' '));
+      });
+      return copy.textContent;
+    }).join(' ')), placeholder = null;
+    if (!text) {
+      const media = nodes.flatMap(node => node.matches('img,audio,video,canvas') ? [node] : query(node,'img,audio,video,canvas'));
+      const descriptions = media.map(node => C.normalizeText(node.getAttribute('alt'))).filter(Boolean);
+      if (descriptions.length) { placeholder={key:'[图片]',detail:descriptions.join(' / ')}; text = '[图片] ' + placeholder.detail; }
+      else if (media.length) { placeholder={key:'[图片、音频或其他非文本消息]',detail:''}; text = placeholder.key; }
+      else { placeholder={key:'[非文本消息或内容尚未呈现]',detail:'',pending:!element.querySelector(FILE_CARD)}; text = placeholder.key; }
+    }
+    // Cap unusually large generated blocks in the in-memory search index.
+    const truncated = text.length > 120000;
+    if (truncated) text = text.slice(0, 120000) + ' … [索引已截断]';
+    const staticMedia = !!placeholder && placeholder.pending === undefined && !element.querySelector('canvas');
+    cache.set(element, {raw, role, text, markdown, placeholder, staticMedia, composed, language, truncated:truncated || abbreviated === true});
+    return text;
   }
   /** Resolve live headings on demand; the memory index only stores plain metadata. */
   function outlineNodes(content) {
     if (!content?.isConnected) return [];
     return query(content, 'h1,h2,h3,h4,h5,h6').filter(node =>
-      !node.closest('pre,code,button,[role="button"],[role="toolbar"],.cdk-visually-hidden,.visually-hidden,.screen-reader-user-query-label') && rendered(node) && C.normalizeText(node.textContent)).slice(0,64);
+      !node.closest('pre,code,button,[role="button"],' + TEXT_SKIP + ',' + ASSISTANT_CONTEXT) && rendered(node) && C.normalizeText(node.textContent)).slice(0,64);
   }
-  const EXPORT_SKIP = 'script,style,noscript,button,svg,mat-icon,gem-icon,[role="button"],[role="toolbar"],[aria-hidden="true"],[hidden],.sr-only,.cdk-visually-hidden,.visually-hidden,.screen-reader-user-query-label,form,textarea,[contenteditable="true"]';
-  /** Best-effort Markdown for common rendered blocks. No image downloads or DOM writes. */
-  function toMarkdown(content, language = 'auto') {
-    if (!content?.isConnected) return '';
+  function markdownFor(nodes, language) {
     const escape = text => String(text).replace(/([\\`*_[\]<>])/g, '\\$1');
     const fence = (text,minimum = 3) => {
       let size = minimum; for (const match of text.matchAll(/`+/g)) size = Math.max(size,match[0].length + 1);
       return '`'.repeat(size);
     };
+    const destination = url => '<' + url.replace(/[<>\s]/gu, encodeURIComponent) + '>';
+    function codeText(node) {
+      if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
+      if (node.localName === 'br') return '\n';
+      return Array.from(node.childNodes).map((child, i) =>
+        (i && child.nodeType === Node.ELEMENT_NODE && child.matches('div,p') ? '\n' : '') + codeText(child)).join('');
+    }
     function walk(node, depth = 0) {
-      if (node.nodeType === Node.TEXT_NODE) return escape(node.nodeValue.replace(/\s+/gu, ' '));
-      if (node.nodeType !== Node.ELEMENT_NODE || node.matches(EXPORT_SKIP)) return '';
+      if (node.nodeType === Node.TEXT_NODE) {
+        const preserve = node.parentElement?.hasAttribute('data-gtn-pre-wrap');
+        return escape(preserve ? node.nodeValue : node.nodeValue.replace(/\s+/gu, ' '));
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
       const tag = node.tagName.toLowerCase();
       if (tag === 'pre') {
-        const copy = (node.querySelector('code') || node).cloneNode(true);
-        copy.querySelectorAll(EXPORT_SKIP).forEach(n => n.remove());
-        const text = copy.textContent.replace(/\r\n/g,'\n').replace(/^\n|\n$/g,''), ticks = fence(text);
-        const language = (copy.className || '').match(/(?:^|\s)language-([\w+-]+)/)?.[1] || '';
+        const text = codeText(node).replace(/\r\n/g,'\n'), ticks = fence(text);
+        const language = (node.querySelector('code')?.className || node.className || '').match(/(?:^|\s)language-([\w+-]+)/)?.[1] || '';
         return '\n\n' + ticks + language + '\n' + text + '\n' + ticks + '\n\n';
       }
-      if (node.matches('.katex-display,.katex')) {
-        const tex = node.querySelector('annotation[encoding="application/x-tex"]')?.textContent;
-        if (tex) return node.matches('.katex-display') ? '\n\n$$\n' + tex + '\n$$\n\n' : '$' + tex + '$';
+      if (node.hasAttribute('data-gtn-math')) {
+        return node.getAttribute('data-gtn-math') === 'block' ? '\n\n$$\n' + node.textContent + '\n$$\n\n' : '$' + node.textContent + '$';
       }
       if (tag === 'code') {
         const text = node.textContent, ticks = fence(text,1);
-        return ticks + ' ' + text + ' ' + ticks;
+        const pad = /^`|`$|^ .* $/s.test(text) ? ' ' : '';
+        return ticks + pad + text + pad + ticks;
       }
-      if (tag === 'img') return '[' + (root.GTNextI18n?.t('图片',{},language) || '图片') + (node.alt ? ': ' + escape(node.alt) : '') + ']';
+      if (tag === 'img' || tag === 'canvas') {
+        const alt = escape(node.getAttribute('alt') || node.getAttribute('aria-label') || node.textContent.trim() || root.GTNextI18n?.t('图片',{},language) || '图片');
+        const url = node.getAttribute('data-gtn-image'), source = node.getAttribute('data-gtn-source');
+        if (!url) return '[' + alt + ']';
+        const image = '![' + alt + '](' + destination(url) + ')';
+        return source && source !== url && !node.closest('a[href]') ? '[' + image + '](' + destination(source) + ')' : image;
+      }
+      if (tag === 'audio' || tag === 'video') {
+        const label = escape(node.getAttribute('aria-label') || node.title || node.textContent.trim() || tag);
+        const source = webURL(node.getAttribute('src') || node.querySelector('source')?.getAttribute('src'));
+        return source ? '[' + label + '](' + destination(source) + ')' : label;
+      }
       if (tag === 'br') return '\n';
       if (tag === 'hr') return '\n\n---\n\n';
       if (tag === 'ul' || tag === 'ol') {
@@ -172,10 +378,11 @@
         const rows = query(node, 'tr').filter(row => row.closest('table') === node).map(row =>
           Array.from(row.children).filter(c => /^(TH|TD)$/.test(c.tagName)).map(cell =>
             Array.from(cell.childNodes).map(n => walk(n, depth)).join('').trim().replace(/\n+/g,' ').replace(/\|/g,'\\|')));
-        if (!rows.length) return '';
-        const width = Math.max(...rows.map(row => row.length));
+        const caption = Array.from(node.caption?.childNodes || []).map(n => walk(n,depth)).join('').trim();
+        if (!rows.length) return caption;
+        const width = rows.reduce((max,row) => Math.max(max,row.length),0);
         const line = row => '| ' + Array.from({length:width},(_,i) => row[i] || '').join(' | ') + ' |';
-        return '\n\n' + [line(rows[0]),line(Array(width).fill('---')),...rows.slice(1).map(line)].join('\n') + '\n\n';
+        return '\n\n' + (caption ? caption + '\n\n' : '') + [line(rows[0]),line(Array(width).fill('---')),...rows.slice(1).map(line)].join('\n') + '\n\n';
       }
       const text = Array.from(node.childNodes).map(n => walk(n, depth)).join('');
       if (/^h[1-6]$/.test(tag)) return '\n\n' + '#'.repeat(Number(tag[1])) + ' ' + text.trim() + '\n\n';
@@ -183,15 +390,14 @@
       if (tag === 'em' || tag === 'i') return '*' + text.trim() + '*';
       if (tag === 'del' || tag === 's') return '~~' + text.trim() + '~~';
       if (tag === 'blockquote') return '\n\n' + text.trim().split('\n').map(line => '> ' + line).join('\n') + '\n\n';
-      if (tag === 'a') {
-        try {
-          const url = new URL(node.getAttribute('href'), location.href);
-          if (node.hasAttribute('href') && ['https:','http:'].includes(url.protocol)) return '[' + text.trim() + '](<' + url.href.replace(/[<>]/g, encodeURIComponent) + '>)';
-        } catch { /* Retain visible link text for invalid or unsafe links. */ }
+      if (tag === 'a' || node.matches(CITATION)) {
+        const url = webURL(node.getAttribute('href') || node.getAttribute('data-url') || node.getAttribute('data-source-url'));
+        if (url) return '[' + (text.trim() || escape(node.getAttribute('aria-label') || node.title || url)) + '](' + destination(url) + ')';
       }
-      return ['p','div','section','article'].includes(tag) ? '\n\n' + text.trim() + '\n\n' : text;
+      return ['p','div','section','article','figure','figcaption','summary','dt','dd','aside','footer'].includes(tag) ? '\n\n' + text.trim() + '\n\n' : text;
     }
-    const lines = [], source = walk(content).trim().split('\n');
+    const markdown = nodes.map(node => walk(node)).join('\n\n');
+    const lines = [], source = markdown.trim().split('\n');
     let codeFence = 0, mathBlock = false, blank = false;
     for (const line of source) {
       const ticks = line.match(/^(`{3,})(.*)$/);
@@ -207,9 +413,14 @@
     }
     return lines.join('\n').trim();
   }
-  function messageIds(element, target) {
+  function toMarkdown(content, language = 'auto', role) {
+    if (!content?.isConnected) return '';
+    cleanText(content, role, language);
+    return cache.get(content)?.markdown || '';
+  }
+  function messageIds(element, target, content = element) {
     const ids = new Set(), selector = '[data-message-id], [data-chatgpt-selection-message-id], [data-chatgpt-search-message-ids]';
-    const nodes = [element, ...element.querySelectorAll(selector)];
+    const nodes = [element, content, ...query(content,selector).filter(node => !node.closest(USER_CONTEXT))];
     const outer = element.closest('[data-chatgpt-search-unit-key]'); if (outer) nodes.push(outer);
     if (target && target !== element && !target.querySelector('[data-turn="user"] [data-turn="assistant"]')) {
       // Only attributes on the outer wrapper, never unrelated descendants.
@@ -242,7 +453,7 @@
     }
     return {navigationKeys:[...new Set(keys)],virtualIndex:index};
   }
-  function nativeIdentity(element, target, role) {
+  function nativeIdentity(element, target, role, ids) {
     if (platform() === 'gemini') {
       const turn = element.closest('.conversation-container[id]');
       if (turn?.id) return 'gemini-turn:' + turn.id + ':' + role;
@@ -255,12 +466,8 @@
       // user-query-content-N is only a local ordinal, never a persistent ID.
       return '';
     }
-    const ids = messageIds(element, target);
     if (ids.length) return 'message:' + ids[0] + ':' + role;
-    const message = element.matches('[data-message-id]') ? element : element.querySelector('[data-message-id]');
-    const messageId = message?.getAttribute('data-message-id');
-    if (messageId) return 'message:' + messageId + ':' + role;
-    const unit = element.getAttribute('data-content-search-unit-key');
+    const unit = element.getAttribute('data-content-search-unit-key') || element.getAttribute('data-chatgpt-search-unit-key');
     if (unit) return 'unit:' + unit + ':' + role;
     const turnKey = target.getAttribute('data-turn-key');
     if (turnKey) return 'turn:' + turnKey + ':' + role;
@@ -268,6 +475,15 @@
     return '';
   }
 
+  // A display:contents wrapper owns the message but has no screen position.
+  // Keep its identity and full text, measuring a painted descendant instead.
+  function positionTarget(wrapper, marker, bodySelector) {
+    if (wrapper.getBoundingClientRect().height > 1) return wrapper;
+    const usable = node => rendered(node) && node.getBoundingClientRect().height > 1 &&
+      !node.closest(TEXT_SKIP + ',' + ASSISTANT_CONTEXT + ',' + USER_CONTEXT);
+    if (marker !== wrapper && usable(marker)) return marker;
+    return query(wrapper,bodySelector).find(usable) || Array.from(wrapper.children).find(usable) || wrapper;
+  }
   function collect(settings = C.DEFAULTS) {
     const scope = chooseScope();
     if (!scope) return {items: [], diagnostics: {adapter: 'empty', counts: {}, errors: []}, scope: null};
@@ -279,15 +495,23 @@
       const error = validateSelector(rule.selector,settings.language);
       if (error) { errors.push(rule.name + ': ' + error); counts[rule.name] = 0; continue; }
       // Custom selectors may intentionally point outside <main>. Still exclude composer/navigation.
-      const nodes = query(rule.name.startsWith('custom-') ? document.body : scope, rule.selector).filter(rendered);
+      const nodes = query(rule.name.startsWith('custom-') ? document.body : scope, rule.selector)
+        .filter(node => rendered(node) && !node.closest(USER_CONTEXT + ',' + ASSISTANT_CONTEXT));
       counts[rule.name] = nodes.length;
-      for (const node of nodes) candidates.push({...rule, node});
+      for (const node of nodes) {
+        if (rule.role === 'assistant' && node.closest(ROLE_TURN.user + ',[data-message-author-role="user"],[data-user-message-bubble]')) continue;
+        const turn = node.closest('[data-turn-key], [data-testid^="conversation-turn-"]');
+        const owner = node.closest(ROLE_TURN[rule.role]) || node.closest('[data-message-author-role="' + rule.role + '"]') ||
+          (rule.role === 'assistant' && turn && !turn.querySelector(CHATGPT_PROMPT) ? turn : node);
+        candidates.push({...rule, node, owner});
+      }
     }
     // Resolve explicit role markers nested in wrappers, never infer role by alternating position.
     candidates.sort((a, b) => b.priority - a.priority);
     const accepted = [];
     for (const candidate of candidates) {
-      const overlapping = accepted.find(entry => entry.node === candidate.node || entry.node.contains(candidate.node) || candidate.node.contains(entry.node));
+      const overlapping = accepted.find(entry => (entry.role === candidate.role && entry.owner === candidate.owner) ||
+        entry.node === candidate.node || entry.node.contains(candidate.node) || candidate.node.contains(entry.node));
       if (overlapping) continue;
       accepted.push(candidate);
     }
@@ -298,12 +522,15 @@
       // Some [data-turn-key] wrappers contain BOTH user and assistant: don't scroll both to the same outer node.
       const otherRole = accepted.some(other => other !== entry && other.role !== entry.role && outer?.contains(other.node));
       const target = outer && !otherRole ? outer : entry.node;
-      const content = preferredTextNode(entry.node, entry.role);
-      const text = cleanText(content);
+      const bodySelector = entry.role === 'user' ? USER_BODY : ASSISTANT_BODY;
+      const owner = target !== entry.node && (entry.role === 'assistant' || (entry.owner === entry.node && target.querySelector(bodySelector))) ? target : entry.owner;
+      const content = owner !== entry.node && !accepted.some(other => other !== entry && owner.contains(other.node)) ? owner : entry.node;
+      const text = cleanText(content, entry.role, settings.language);
       const placeholder = cache.get(content)?.placeholder || null;
       const outline = entry.role === 'assistant' ? outlineNodes(content).map((node,index) =>
         ({index, level:Number(node.tagName[1]), text:C.excerpt(node.textContent,160)})) : [];
-      const native = nativeIdentity(entry.node, target, entry.role);
+      const ids = messageIds(entry.node, target, content);
+      const native = nativeIdentity(entry.node, target, entry.role, ids);
       const fingerprint = entry.role + ':' + C.hash(text);
       let key;
       if (native) {
@@ -316,10 +543,12 @@
         key = 'text:' + fingerprint + ':' + count;
       }
       roleCounts[entry.role]++;
+      const unit = entry.node.getAttribute('data-content-search-unit-key') || entry.node.getAttribute('data-chatgpt-search-unit-key');
       return {key, role: entry.role, ordinal: index + 1, roleOrdinal: roleCounts[entry.role], text, outline, placeholder,
-        preview: C.excerpt(text, 110), target, content, source: entry.name, native: !!native,
-        ...navigationMeta(entry.node, target), messageIds: messageIds(entry.node, target), orderHint: positionalHint(entry.node, target),
-        aliases: [entry.node.getAttribute('data-content-search-unit-key') ? 'unit:' + entry.node.getAttribute('data-content-search-unit-key') + ':' + entry.role : '',
+        markdown:cache.get(content)?.markdown || '', truncated:cache.get(content)?.truncated || false,
+        preview: C.excerpt(text, 110), target:positionTarget(target,entry.node,bodySelector), content, source: entry.name, native: !!native,
+        ...navigationMeta(entry.node, target), messageIds: ids, orderHint: positionalHint(entry.node, target),
+        aliases: [unit ? 'unit:' + unit + ':' + entry.role : '',
           target.getAttribute('data-turn-key') ? 'turn:' + target.getAttribute('data-turn-key') + ':' + entry.role : ''].filter(Boolean),
         signature: key + ':' + C.hash(text + '|' + outline.map(h => h.level + ':' + h.text).join('|'))};
     });
@@ -352,12 +581,18 @@
       const history = histories.find(node => node.matches(GEMINI_HISTORY) && rendered(node) && /(auto|scroll|overlay)/.test(getComputedStyle(node).overflowY));
       if (history) return history;
     }
+    // Ignore hidden branches and placeholder turns outside the live list.
+    // Older pages may only have role/bubble markers, without turn wrappers.
+    const first = query(main || document, CHATGPT_TURNS + ', ' + CHATGPT_PROMPT + ', ' + CHATGPT_REPLY).find(rendered);
+    if (first) {
+      const root = findScrollParent(first);
+      if (!isDocumentScroller(root)) return root;
+    }
     const marked = main?.closest('[data-scroll-root]');
     if (marked) return marked;
     for (const node of query(main || document, '[data-scroll-root], [data-app-action-timeline-scroll]')) {
       if (node.scrollHeight > node.clientHeight + 4) return node;
     }
-    const first = query(main || document, TURN_SELECTOR)[0];
     return findScrollParent(first || main);
   }
   function chatGPTRefreshView(indexedTarget) {

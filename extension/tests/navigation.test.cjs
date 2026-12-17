@@ -40,6 +40,12 @@ function pageHelper({cancelable=true,offset=null}={}) {
 }
 test('only observed explicit identities, no fabricated ordinal keys',()=>{assert.deepEqual(P.identities({messageIds:['m1','m1'],navigationKeys:['turn-1','m1'],ordinal:20}),['m1','turn-1']);});
 test('key matching is exact, never substring',()=>{assert.equal(P.exactKey('m11',['m1']),false);assert.equal(P.exactKey('m1',['m1']),true);});
+test('ambiguous aliases are not valid targets for jumps or preview restoration',()=>{
+ const a={key:'a',aliases:['old','shared']},b={key:'b',aliases:['shared','a']};
+ assert.equal(P.resolveItem([b,a],'a'),a);
+ assert.equal(P.resolveItem([a,b],'old'),a);
+ assert.equal(P.resolveItem([a,b],'shared'),undefined);
+});
 test('navigation direction goes backward for old target',()=>assert.equal(P.direction({ordinal:4},[{ordinal:20},{ordinal:24}]),-1));
 test('navigation direction goes forward for later target',()=>assert.equal(P.direction({ordinal:80},[{ordinal:20},{ordinal:24}]),1));
 test('empty native window waits, not false success',()=>assert.equal(P.direction({ordinal:4},[]),null));
@@ -119,21 +125,91 @@ test('a current validated measurement can mount an unmounted target and align it
  assert.equal(r.ok,true);assert.equal(h.navigator.status().method,'native');
  assert.deepEqual(h.writes.map(x=>x.top),[1150]);h.navigator.destroy();
 });
-function mountedNavigation({smooth=false,afterWrite=()=>{}}={}) {
+function mountedNavigation({smooth=false,afterWrite=()=>{},top=1000,max=10000,alias=false,paged=false,snap=false}={}) {
  let y=0,navigator;const writes=[],listeners=new Map();
- const root={isConnected:true,clientHeight:800,scrollTo(value){y=value.top;writes.push({...value});afterWrite({move:delta=>y+=delta,gesture,root});}};
- const item={key:'m-1',target:{isConnected:true,getBoundingClientRect:()=>({top:1000-y,bottom:1350-y})}};
- const sandbox={GTNextNavigationCore:P,GTNextAdapter:{scrollBounds:()=>({min:0,max:10000}),scrollTop:()=>y,viewportTop:()=>0,isDocumentScroller:()=>false,findScrollParent:()=>root},
+ const root={isConnected:true,clientHeight:800,scrollHeight:max+800,scrollTo(value){
+  y=value.top;writes.push({...value});afterWrite({move:delta=>y+=delta,gesture,root,shift:delta=>{top+=delta;root.scrollHeight+=delta;}});
+ }};
+ const item={key:'m-1',target:{isConnected:true,getBoundingClientRect:()=>({top:top-y,bottom:top+350-y})}};
+ const other={key:'m-2',aliases:['m-1'],target:{isConnected:true,getBoundingClientRect:()=>({top:350-y,bottom:550-y})}};
+ const sandbox={GTNextNavigationCore:P,GTNextAdapter:{scrollBounds:()=>({min:0,max:root.scrollHeight-root.clientHeight}),scrollTop:()=>y,viewportTop:()=>0,isDocumentScroller:()=>snap,findScrollParent:()=>root},
+  innerHeight:root.clientHeight,getComputedStyle:()=>({scrollSnapType:snap?'x mandatory':'none'}),
   location:{origin:'https://chatgpt.com',pathname:'/c/test'},document:{hidden:false},AbortController,performance:{now:()=>Date.now()},setTimeout,clearTimeout,
   window:{addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},postMessage(){}}};
  vm.runInNewContext(source('navigation.js'),sandbox);
- navigator=sandbox.GTNextNavigation.create({items:()=>[item],enabled:()=>true,route:()=>'/c/test',smooth:()=>smooth,scan(){}});
+ const items=paged?[{key:'older'},item,{key:'newer'}]:alias?[other,item]:[item];
+ sandbox.window.scrollTo=root.scrollTo;
+ navigator=sandbox.GTNextNavigation.create({items:()=>items,enabled:()=>true,route:()=>'/c/test',smooth:()=>smooth,motion:()=>snap,scan(){}});
  function gesture(type='wheel'){for(const fn of listeners.get(type)||[])fn({type,key:'PageDown',buttons:1});}
  return{navigator,writes,gesture,get y(){return y;}};
 }
 test('a mounted jump has one instant landing even when the old smooth preference is enabled',async()=>{
  const h=mountedNavigation({smooth:true});const r=await h.navigator.jump('m-1');assert.equal(r.ok,true);
  assert.equal(h.writes.length,1);assert.equal(h.writes[0].behavior,'instant');h.navigator.destroy();
+});
+test('an exact message key takes priority over an earlier row sharing its alias',async()=>{
+ const h=mountedNavigation({alias:true});const r=await h.navigator.jump('m-1');
+ assert.equal(r.item.key,'m-1');assert.equal(h.y,916);h.navigator.destroy();
+});
+test('bookmark identities resolve only unique aliases and always prefer a primary key',()=>{
+ const a={key:'a',aliases:['a-alias','b','ambiguous']},b={key:'b',aliases:['ambiguous','b','b']};
+ for(const items of [[a,b],[b,a]]){
+  const lookup=P.indexItems(items);
+  assert.equal(lookup.get('a'),a);
+  assert.equal(lookup.get('b'),b);
+  assert.equal(lookup.get('a-alias'),a);
+  assert.equal(lookup.get('ambiguous'),undefined);
+  assert.equal(lookup.get('absent'),undefined);
+ }
+});
+test('first and last destinations use the actual scroll boundaries',async()=>{
+ for(const [top,max,y] of [[35,2000,0],[2490,2000,2000]]){
+  const h=mountedNavigation({top,max});const r=await h.navigator.jump('m-1');
+  assert.equal(r.ok,true);assert.equal(h.y,y);h.navigator.destroy();
+ }
+});
+test('intermediate page edges do not trigger a second native page swap',async()=>{
+ for(const [top,y] of [[35,6],[2490,1994]]){
+  const h=mountedNavigation({top,max:2000,paged:true});const r=await h.navigator.jump('m-1');
+  assert.equal(r.ok,true);assert.equal(h.y,y);h.navigator.destroy();
+ }
+});
+test('document snap layout yields to the event loop and performs only the latest write',async()=>{
+ const h=mountedNavigation({snap:true,top:420});
+ const first=h.navigator.jump('m-1');
+ const second=h.navigator.jump('m-1');
+ assert.equal(h.writes.length,0);
+ assert.equal((await first).reason,'cancelled');
+ assert.equal((await second).ok,true);
+ assert.deepEqual(h.writes,[{top:336,behavior:'instant'}]);h.navigator.destroy();
+});
+test('user input cancels a queued document snap jump before any write',async()=>{
+ const h=mountedNavigation({snap:true,top:420});
+ const pending=h.navigator.jump('m-1');h.gesture('wheel');
+ assert.equal((await pending).reason,'cancelled');assert.deepEqual(h.writes,[]);
+ h.navigator.destroy();
+});
+test('native history prepend preserving the landing is verified without a second scroll',async()=>{
+ let once=true;
+ const h=mountedNavigation({afterWrite:({move,shift})=>{if(once){once=false;setTimeout(()=>{shift(950);move(950);},10);}}});
+ const r=await h.navigator.jump('m-1');assert.equal(r.ok,true);
+ assert.equal(h.y,1866);assert.equal(h.writes.length,1);h.navigator.destroy();
+});
+test('lazy content resizing above the target gets a bounded correction before success',async()=>{
+ let once=true;
+ const h=mountedNavigation({afterWrite:({shift})=>{if(once){once=false;setTimeout(()=>shift(320),10);}}});
+ const r=await h.navigator.jump('m-1');assert.equal(r.ok,true);
+ assert.equal(h.y,1236);assert.equal(h.writes.length,2);h.navigator.destroy();
+});
+test('layout churn cannot report a neighbouring viewport as a successful jump',async()=>{
+ const h=mountedNavigation({afterWrite:({shift})=>setTimeout(()=>shift(160),10)});
+ const r=await h.navigator.jump('m-1');assert.equal(r.ok,false);assert.equal(r.reason,'target-moved');
+ assert.ok(h.writes.length<=3);h.navigator.destroy();
+});
+test('reader movement during a layout shift wins over realignment',async()=>{
+ const h=mountedNavigation({afterWrite:({move,shift})=>setTimeout(()=>{shift(350);move(90);},10)});
+ const r=await h.navigator.jump('m-1');assert.equal(r.reason,'cancelled');
+ assert.equal(h.writes.length,1);assert.equal(h.y,1006);h.navigator.destroy();
 });
 test('inertial/external movement after landing is not repeatedly realigned to the clicked target',async()=>{
  const h=mountedNavigation({afterWrite:({move})=>setTimeout(()=>move(200),20)});const r=await h.navigator.jump('m-1');

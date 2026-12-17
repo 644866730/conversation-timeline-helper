@@ -1,0 +1,237 @@
+{
+  "mode": "LOCAL DOM fixtures",
+  "passed": 46,
+  "failed": 0,
+  "tests": [
+    {
+      "platform": "chatgpt",
+      "name": "plain",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "quote-before-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "empty-first-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "file-before-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "image-before-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "clickable-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "clickable-wrapper",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "multiple-body-blocks",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "nested-body-blocks",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "fallback-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "hidden-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "file-only",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "image-only",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "late-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "same-text-new-structure",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "literal-quote",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "visual-aria-copy",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "aria-wrapper",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "boxless-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "shadow-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "slotted-body",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "css-hidden-copy",
+      "status": "passed"
+    },
+    {
+      "platform": "chatgpt",
+      "name": "unmarked-visible-text",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "plain",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "quote-before-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "empty-first-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "file-before-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "image-before-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "clickable-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "clickable-wrapper",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "multiple-body-blocks",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "nested-body-blocks",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "fallback-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "hidden-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "file-only",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "image-only",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "late-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "same-text-new-structure",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "literal-quote",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "visual-aria-copy",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "aria-wrapper",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "boxless-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "shadow-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "slotted-body",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "css-hidden-copy",
+      "status": "passed"
+    },
+    {
+      "platform": "gemini",
+      "name": "unmarked-visible-text",
+      "status": "passed"
+    }
+  ]
+}

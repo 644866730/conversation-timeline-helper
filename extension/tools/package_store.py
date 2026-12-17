@@ -7,17 +7,19 @@ from __future__ import annotations
 import argparse, hashlib, json, sys, zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-FIXED=['manifest.json','LICENSE','THIRD_PARTY_NOTICES.md','PRIVACY.md','privacy.html','privacy.css','vendor/reborn14/LICENSE']
-TREES={'src':{'.js','.css'},'popup':{'.html','.js','.css'},'icons':{'.png','.svg'}}
+FIXED=['manifest.json','LICENSE','THIRD_PARTY_NOTICES.md','PRIVACY.md','privacy.html','privacy.css','vendor/reborn14/LICENSE','vendor/marked/marked.umd.js','vendor/marked/LICENSE.md']
+TREES={'src':{'.js','.css'},'popup':{'.html','.js','.css'},'print':{'.html','.js','.css'},'icons':{'.png','.svg'}}
 def build(root:Path,target:Path)->dict:
     root=root.resolve(); target=target.resolve()
     m=json.loads((root/'manifest.json').read_text(encoding='utf-8'))
     if m.get('manifest_version')!=3: raise ValueError('Manifest V3 required')
+    if (root/'src/public-content.js').read_bytes() != (root/'src/page-public-content.js').read_bytes():
+        raise ValueError('Copy src/public-content.js to src/page-public-content.js before packaging')
     if 'key' in m: raise ValueError('Remove the development manifest key from the store source first')
     if m.get('permissions')!=['storage']: raise ValueError('Permissions changed; re-audit policy and update this allowlist deliberately')
     if not 0<len(m.get('description',''))<=132: raise ValueError('Description must contain 1–132 characters')
     assets=list(m.get('icons',{}).values())+list(m.get('action',{}).get('default_icon',{}).values())
-    assets += [m['action']['default_popup'],m['options_ui']['page']]
+    assets += [m['action']['default_popup'],m['options_ui']['page'],m['background']['service_worker'],'print/index.html']
     for c in m['content_scripts']:assets+=c.get('js',[])+c.get('css',[])
     names=set(FIXED)
     for directory,extensions in TREES.items():

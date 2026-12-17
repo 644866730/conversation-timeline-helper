@@ -2,6 +2,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const C = require('../src/core.js');
+test('the first mounted prompt survives new-chat URL assignment on both sites', () => {
+  const promoted = (site,from,to) => C.isConversationStart(site,C.routeFromURL('https://example.org'+from),C.routeFromURL('https://example.org'+to));
+  for (const [from,to] of [['/','/uc/guest-1'],['/','/c/chat-1'],['/g/g-abc','/g/g-abc/c/chat-1'],
+    ['/?temporary-chat=true','/c/tmp-1?temporary-chat=true']]) assert.equal(promoted('chatgpt',from,to),true,to);
+  for (const [from,to] of [['/app','/app/abc'],['/u/2/app','/u/2/app/abc'],['/u/0/gem/example','/u/0/gem/example/abc']])
+    assert.equal(promoted('gemini',from,to),true,to);
+  for (const [from,to] of [['/uc/a','/uc/b'],['/c/a','/c/b'],['/g/g-a','/g/g-b/c/chat'],['/','/share/abc'],['/','/c/abc/extra']])
+    assert.equal(promoted('chatgpt',from,to),false,to);
+  assert.equal(promoted('gemini','/app/a','/app/b'),false);
+  assert.equal(promoted('gemini','/u/1/app','/u/2/app/b'),false);
+});
 test('settings default is copied, not mutable singleton', () => { const a=C.normalizeSettings(); a.enabled=false; assert.equal(C.DEFAULTS.enabled,true); });
 test('settings reject truthy strings and unknown fields', () => { const x=C.normalizeSettings({enabled:'false',includeAssistant:1,evil:true}); assert.equal(x.enabled,true);assert.equal(x.includeAssistant,false);assert.equal(x.evil,undefined); });
 
@@ -32,6 +43,17 @@ test('excerpt does not split emoji surrogate pairs', () => {assert.equal(C.excer
 test('hash deterministic, fixed width and differing inputs', () => {assert.equal(C.hash('你好'),C.hash('你好'));assert.match(C.hash('你好'),/^[0-9a-f]{16}$/);assert.notEqual(C.hash('你好'),C.hash('您好'));});
 test('hash sample uniqueness (not a cryptographic guarantee)', () => {assert.equal(new Set(Array.from({length:10000},(_,i)=>C.hash('message-'+i))).size,10000);});
 test('regular conversation has stable scope', () => {const a=C.scopeFromURL('https://chatgpt.com/c/abc');assert.equal(a.persistent,true);assert.equal(a.key,C.scopeFromURL('https://chat.openai.com/c/abc?x=1#foo').key);});
+test('a temporary ChatGPT conversation stays memory-only after receiving a conversation ID',()=>{
+  for(const path of ['c/assigned','g/project/c/assigned']){
+    assert.equal(C.scopeFromURL('https://chatgpt.com/'+path+'?temporary-chat=true').persistent,false);
+    assert.equal(C.scopeFromURL('https://chatgpt.com/'+path+'?temporary-chat=false').persistent,true);
+  }
+});
+test('backup keys cannot be arrays coerced to a bookmark string',()=>{
+  const key=C.starKey(C.scopeFromURL('https://gemini.google.com/app/demo'),'item');
+  assert.equal(C.isStarKey([key]),false);
+  assert.throws(()=>C.validateBackup({format:'gpt-timeline-next-bookmarks',version:1,entries:[[[key],{savedAt:1}]]}));
+});
 test('project and custom GPT routes resolve conversation IDs', () => {const base=C.scopeFromURL('https://chatgpt.com/c/abc');assert.deepEqual(C.scopeFromURL('https://chatgpt.com/g/g-project/c/abc'),base);assert.deepEqual(C.scopeFromURL('https://chatgpt.com/g/g-bot/c/abc'),base);});
 test('different threads and shared links are isolated', () => {assert.notEqual(C.scopeFromURL('https://chatgpt.com/c/a').key,C.scopeFromURL('https://chatgpt.com/c/b').key);assert.notEqual(C.scopeFromURL('https://chatgpt.com/c/a').key,C.scopeFromURL('https://chatgpt.com/share/a').key);});
 test('existing ChatGPT bookmark fingerprints remain byte-compatible', () => {

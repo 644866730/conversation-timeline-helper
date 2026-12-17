@@ -40,6 +40,18 @@ function makeEntries(count, rootId = pathId(), branch = suffix) {
       {type:'reasoning-disclosure', content:'PRIVATE_REASONING_SENTINEL'},
       {type:'assistant-message', messageId:reply, content:'Answer ' + (i+1), phase:'final_answer'},
     ];
+    if (i===1) {
+      items[0].initialEditMessage = '';
+      items[0].message = {content_type:'multimodal_text',parts:[
+        {type:'file',text:'ATTACHMENT_NOT_A_PROMPT'}, {type:'input_text',text:'Mixed second prompt'}]};
+      items[2].content = [{type:'output_text',text:'::widget{}\\nStructured model reply'},
+        {type:'reasoning',text:'NON_PUBLIC_PART'}];
+    }
+    if (i===3) {
+      items[2].content='MODEL_START\\n\\n'+'ab'.repeat(65000)+'\\n\\nMODEL_END';
+      items.push({type:'assistant-message',messageId:reply+'-b',phase:'final_answer',content:'## MODEL_SECOND_PART'});
+      items.at(-1).contentReferences=[{type:'grouped_webpages',items:[{title:'Model reference',url:'https://example.org/model'}]}];
+    }
     Object.defineProperty(items[0], 'attachments', {get() {throw new Error('Unrelated data was read')}});
     return {id:'row-' + id, conversationId:rootId, isMostRecentTurn:i===count-1,
       turn:{firstServerMessageId:id,messageIds:[id,reply],items}};
@@ -95,6 +107,7 @@ window.fixture = {
   state: () => ({initial, top:chat.scrollTop, bottom:bottom(), mounted:turns.children.length,
     rows:[...turns.children].map(x=>x.dataset.turnKey), scrolls:scrolls.filter(x=>x!==initial)}),
   changeBranch() { update(size, 'edit'); mountViewport(); },
+  finishLongReply() {entryList[3].turn.items[2].content += ' JUST-FINISHED';},
   moveRoute() { history.pushState({},'', '/c/another-chat'); },
   finishRoute() { update(9, 'new-chat'); mountViewport(); },
   append() { update(size+1, suffix); mountViewport(); },
@@ -142,7 +155,19 @@ def run(context, name):
             expect(host.locator('.message-row')).to_have_count(0)
             host.locator('select').select_option('user')
             expect(host.locator('.marker')).to_have_count(40)
+            with page.expect_download() as pending:
+                host.locator('[data-action=export-markdown]').click()
+            text = Path(pending.value.path()).read_text(encoding="utf-8")
+            assert 'Mixed second prompt' in text and 'Structured model reply' in text
+            assert 'MODEL_START\n\n'+'ab'*65000+'\n\nMODEL_END\n\n## MODEL_SECOND_PART' in text
+            assert '[Model reference](<https://example.org/model>)' in text
+            assert '## 回复 40' in text and '## 提问 40' in text
+            assert all(value not in text for value in ['NON_PUBLIC_PART','ATTACHMENT_NOT_A_PROMPT','PRIVATE_REASONING_SENTINEL','::widget{}'])
             assert page.evaluate("fixture.state()") == state
+            with page.expect_download() as pending:
+                page.evaluate("""() => {fixture.finishLongReply(); document.querySelector('#gpt-timeline-next-root')
+                  .shadowRoot.querySelector('[data-action=export-markdown]').click();}""")
+            assert 'MODEL_END JUST-FINISHED' in Path(pending.value.path()).read_text(encoding="utf-8")
         elif name == "refresh":
             page.reload()
             expect(markers).to_have_count(40)
@@ -154,7 +179,12 @@ def run(context, name):
             }""", timeout=13500)
             expect(host.locator('.marker').last).to_have_attribute('aria-current','true')
         elif name == "branch":
-            page.evaluate("fixture.changeBranch()")
+            host.locator('.directory-launcher').click()
+            with page.expect_download() as pending:
+                page.evaluate("""() => {fixture.changeBranch(); document.querySelector('#gpt-timeline-next-root')
+                  .shadowRoot.querySelector('[data-action=export-markdown]').click();}""")
+            text = Path(pending.value.path()).read_text(encoding="utf-8")
+            assert 'Prompt edit 30' in text and 'Prompt main 30' not in text
             expect(markers.first).to_have_attribute("data-key", "message:edit-msg-1:user")
             expect(markers.last).to_have_attribute("data-key", "message:edit-msg-40:user")
             expect(markers).to_have_count(40)
