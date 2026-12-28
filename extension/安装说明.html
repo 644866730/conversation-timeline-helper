@@ -1,13 +1,48 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conversation Timeline 对话时间线 : GPT/Gemini · 安装与更新</title><link rel="stylesheet" href="src/theme.css"><link rel="stylesheet" href="privacy.css"></head>
-<body><header><img src="icons/icon48.png" alt=""><div><strong>Conversation Timeline 对话时间线 : GPT/Gemini · 1.12.1</strong><br><span>ChatGPT 与 Gemini · 让长对话，更好找。</span></div></header>
-<main><h1>安装与更新</h1><p class="lead">无需编译，解压后即可加载。</p>
-<h2>商店版更新提醒</h2><p>从 1.12.0 起，浏览器确认当前安装渠道有后续版本可用时，目录和设置页会显示提醒。点击「查看更新方法」可查看版本和操作步骤。「稍后提醒」会将该版本的提醒延后 24 小时。解压加载版请按下方说明手动更新。</p>
-<h2>首次安装</h2><ol><li>把安装 ZIP 解压到固定目录。</li><li>在 Edge 打开 <code>edge://extensions/</code>，或在 Chrome 打开 <code>chrome://extensions/</code>，启用「开发者模式」。</li><li>点击「加载已解压的扩展程序」，选择直接包含 <code>manifest.json</code> 的目录。</li><li>刷新 ChatGPT 或 Gemini，点击页面边缘的「目录」开始查找。</li></ol>
-<h2>更新已有版本</h2><p>先在旧版「高级与数据 → 本地收藏与备份」导出收藏。使用原来的扩展目录时，在扩展管理页点击重新加载，再刷新 ChatGPT 和 Gemini 已打开的标签页。1.7.0 新增 <code>gemini.google.com</code> 站点访问，浏览器可能要求确认。若新目录被浏览器识别成另一个扩展，请停用旧版并导入备份；收藏格式继续兼容 v1，既有 ChatGPT 收藏键保持兼容。</p>
-<h2>1.10.1 引用与附件消息正文识别</h2><p>ChatGPT 和 Gemini 的提问包含引用、文件或图片时，目录、搜索、悬停预览与导出优先使用用户输入的正文。兼容多段文字、空占位和可点击容器。更新扩展后刷新对话页面生效。</p><h2>1.8.2 提问优先与手动阅读</h2><p>默认只显示自己的提问；可在目录的范围选择或设置中切换到“提问与回复”。已有用户明确保存的选择继续保留。成功定位的提示显示在对应时间轴节点左侧（左停靠时自动避让屏幕边缘）。手动滚轮、触摸、阅读按键或拖动滚动条时停止尚未完成的扩展定位与校正；快速选择另一个节点时，旧请求不再继续控制页面。更新扩展并刷新对话网页后生效。</p><h2>1.8.1 位置修复</h2><p>目录入口与时间轴轨道整体下移 64px，避开网页顶部的下载、全屏等原生按钮。更新扩展并刷新网站后生效；入口不会遮住最旧消息节点，轨道底部仍保留 40px。</p>
-<h2>在 Gemini 使用</h2><p>打开 <code>https://gemini.google.com/app</code> 并选择对话。会话地址识别支持普通 <code>/app/&lt;会话ID&gt;</code>、Gem <code>/gem/&lt;GemID&gt;/&lt;会话ID&gt;</code>、<code>/share/&lt;分享ID&gt;</code> 和相应账号前缀。Gemini 与 ChatGPT 收藏隔离；没有稳定会话 ID 的页面只保留临时收藏。Gemini 读取当前页面 DOM，并在主动选择旧节点后尝试通过原页面滚动恢复，不运行 React MAIN 定位助手。</p>
-<h2>语言切换</h2><p>在「常用设置 → 界面语言」选择八种语言之一，或跟随浏览器。切换后自动保存，并实时更新已打开的 ChatGPT 与 Gemini 时间轴。聊天正文和章节原文保持不变。</p><h2>这一版可以做什么</h2><ul><li>用固定高度的时间轴定位提问和回复，密集圆点可展开附近消息逐组选择。</li><li>搜索已加载消息，在结果中看到命中词及上下文。</li><li>回复下「查看章节」可直接定位到答案中的标题。</li><li>通过方向键选择结果，Enter 定位，Esc 收起。</li><li>查阅旧消息后，点击「返回阅读处」恢复原来的位置。</li><li>在本地收藏消息，导入和导出收藏标记。</li><li>目录底部「导出对话」保存已加载的问答，筛选栏的下载按钮单独保存当前列表。</li></ul>
-<p class="check">打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。Gemini 随网页实际加载的消息更新。</p>
-<h2>遇到问题</h2><p>安装或更新后先刷新当前 ChatGPT 或 Gemini 页面。如果目录仍未识别到内容，在设置的「高级与数据 → 适配与诊断」重新识别并查看诊断。已查看已登录 Gemini 的页面结构，但这不代表完整真实功能回归已完成。网站灰度界面可能不同，请以当前版本的实际验收说明为准。</p>
-<p><a href="privacy.html">阅读隐私政策</a></p></main><footer>非官方扩展 · 仅本地处理 · 固定时间轴，无滑条</footer></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>对话时间线 · 安装与更新</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="src/theme.css">
+  <link rel="stylesheet" href="privacy.css">
+</head>
+<body>
+  <header><img src="icons/icon48.png" alt=""><div><strong>对话时间线</strong><span>2.1.2</span></div></header>
+  <main>
+    <h1>安装与更新</h1>
+    <p class="lead">适用于 Chrome 和 Edge。</p>
+    <div class="check"><strong>已经装过解压版？</strong> 请先备份收藏和原文件，再按<a href="#update">更新步骤</a>在原目录重新加载。换路径可能导致扩展 ID 改变，原有数据不会自动转移。</div>
+    <h2>首次安装</h2>
+    <ol>
+      <li>解压安装包，放到长期保留的文件夹。</li>
+      <li>打开 <code>chrome://extensions/</code> 或 <code>edge://extensions/</code>，开启「开发者模式」。</li>
+      <li>点击「加载已解压的扩展程序」，选择直接包含 <code>manifest.json</code> 的文件夹。</li>
+      <li>刷新 ChatGPT 或 Gemini，点页面边缘的圆形目录按钮，或按 <code>Alt + Shift + T</code>。</li>
+    </ol>
+    <h2 id="update">更新已有版本</h2>
+    <ol>
+      <li>在「收藏中心」导出备份。地址和摘录需要分别勾选。早于 2.0 的版本可在「高级与数据」中导出星标。</li>
+      <li>备份原文件夹，将新版扩展文件放在原路径。保留浏览器里的原扩展。</li>
+      <li>在扩展管理页点「重新加载」，刷新对话页。打开「高级与数据」，在底部核对版本号 <strong>v2.1.2</strong>。</li>
+    </ol>
+    <p>收藏备份文件未加密，不包含标注或阅读位置。商店版请通过原商店更新。</p>
+    <details>
+      <summary>常用操作</summary>
+      <p>按 <code>Alt + Shift + F</code> 搜索消息。按 Enter 查看下一处，Shift + Enter 查看上一处。目录右上角的圆形箭头可以重新识别页面。</p>
+      <p>在「多选」中按住 Shift 点击另一轮，可连续选中可见的问答。导出前用「预览」核对范围。</p>
+      <p>从消息的「…」整理收藏或固定参考。收藏中心支持按标题、标签和摘录搜索。输入 <code>/</code> 聚焦搜索框。</p>
+    </details>
+    <details>
+      <summary>没有看到目录</summary>
+      <p>确认只启用了一个版本，并在「高级与数据」中打开对应站点。刷新对话页后仍未识别时，打开「适配与诊断」检查页面状态。</p>
+    </details>
+    <details>
+      <summary>商店版更新提醒</summary>
+      <p>浏览器确认可更新时，目录和设置页会出现提醒。选择「稍后提醒」可推迟 24 小时。解压版按上面的步骤手动更新。</p>
+    </details>
+  </main>
+  <footer><a href="privacy.html">隐私政策</a></footer>
+</body>
+</html>

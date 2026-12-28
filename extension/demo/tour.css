@@ -1,0 +1,78 @@
+/* The demo reserves space beside the real shadow panel. The extension itself
+   never rewrites or moves a host website's conversation. */
+:root{--room:460px;--hair:#00000014;--bar:#ffffffec;--action:#0066cc;--ring:#0071e3}
+:root[data-theme=dark]{--hair:#ffffff21;--bar:#151516e6;--action:#64b5ff;--ring:#409cff}
+html{scroll-padding-top:90px}
+body{min-width:0;color:var(--fg);background:var(--bg);font-size:17px}
+main,.tour-inner{margin:0 auto;width:min(760px,100% - var(--room) - 96px);position:relative;left:calc(var(--room) * -.5 + 16px)}
+@media(min-width:941px){
+  :root:not(.tour-open) main,:root:not(.tour-open) .tour-inner{width:min(760px,100% - 130px);left:0}
+}
+main{padding-top:41px;padding-bottom:38vh;overflow-wrap:anywhere}
+main header{font-size:16px;justify-content:space-between;margin-bottom:32px;font-weight:600;letter-spacing:0}
+main header span{border:none;padding:0;font-size:13px;font-weight:400}
+main p,main li,main td{line-height:1.82}
+main article[data-turn=user]{background:var(--mod)}
+main article[data-turn=assistant]{padding-block:27px 65px}
+main h2{font-size:clamp(29px,2.7vw,37px)}
+main h3{margin:0 0 12px;font-size:22px}
+main svg{width:100%;margin:25px 0 30px}
+main table{width:100%;border-collapse:collapse;font-size:15px;text-align:left}
+main th,main td{border-block:1px solid var(--hair);padding:10px}
+main th{color:var(--sub)}
+button{cursor:pointer;color:inherit;background:transparent;border:none;border-radius:999px;font:inherit;padding:0}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+.tour{position:sticky;z-index:2;top:0;width:100%;border-bottom:1px solid var(--hair);background:var(--bar);backdrop-filter:saturate(170%) blur(22px)}
+.tour-inner,.tour-brand,.tour-controls,.round,.tour-select,.tour-controls button,.tour-caption,.tour-actions{display:flex;align-items:center}
+.tour-inner{min-height:72px;justify-content:space-between;gap:12px}
+.tour-brand{font-size:21px;gap:9px;font-weight:650;letter-spacing:-.03em;white-space:nowrap}
+.tour-brand img{width:36px;height:36px}
+.tour-brand small{color:var(--sub);font-size:12px;letter-spacing:0;font-weight:500;align-self:center}
+.tour-controls{gap:7px;font-size:14px;flex-shrink:0}
+.tour-controls button,.tour-select button,.tour-actions button{height:36px;justify-content:center;line-height:1.3;padding:6px 12px;color:var(--action);font-weight:500}
+.tour-controls button:hover,.tour-actions button:hover,.tour-controls #toggle{background:var(--mod)}
+.tour-controls .round,.tour-actions .round{background:var(--mod);color:var(--fg);width:36px;display:grid;place-items:center;padding:0}
+.round svg{height:19px;width:19px;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;margin:0;border-radius:0}
+:root[data-theme=dark] .moon,:root[data-theme=light] .sun{display:none}
+.tour-tip{padding:21px 23px;font-size:14px;color:var(--sub);background:var(--mod);border-radius:20px;margin-top:24px}
+.tour-tip summary{color:var(--fg);font-size:16px;font-weight:600;cursor:pointer}
+.tour-tip p{margin:13px 0}
+dialog{background:var(--bg);color:var(--fg);border:0;border-radius:24px;margin:auto;padding:0;max-width:96vw;max-height:94dvh;overscroll-behavior:contain}
+dialog::backdrop{background:#0008;backdrop-filter:blur(16px)}
+.tour-caption{justify-content:space-between;gap:19px;position:sticky;top:0;background:var(--bar);border-bottom:1px solid var(--hair);padding:13px 18px;font-size:15px;z-index:1;backdrop-filter:blur(20px)}
+.tour-caption strong{font-weight:600}
+.tour-actions{gap:8px;font-size:13px}
+.tour-select{background:var(--mod);border-radius:999px;padding:3px;gap:2px}
+.tour-select button{font-size:13px;color:var(--sub);height:30px}
+.tour-select button[aria-pressed=true]{color:var(--fg);background:var(--bg);box-shadow:0 1px 5px #0001}
+
+#static-shot{display:block;width:min(1200px,93vw);height:auto;margin:auto}
+#static-shot[data-format=popup]{width:min(400px,92vw);border-radius:18px}
+#static-shot[data-format=library-mobile]{width:min(350px,92vw)}
+@media(max-width:1110px){
+  :root{--room:440px}
+  main,.tour-inner{width:calc(100% - var(--room) - 60px);left:calc(var(--room) * -.5 + 4px)}
+  .tour-brand small{display:none}.tour-inner{gap:5px}.tour-controls{gap:2px}
+  .tour-controls button{font-size:13px;padding:6px 8px}
+}
+@media(max-width:940px){
+  main,.tour-inner{width:min(700px,100% - 104px);left:-13px}
+  main{padding-block-start:30px}.tour-inner{min-height:62px}
+}
+@media(max-width:600px){
+  main,.tour-inner{width:calc(100% - 70px);left:-15px}
+  .tour-inner{padding:10px 0;flex-wrap:wrap;gap:5px}.tour-brand{font-size:19px;gap:7px}
+  .tour-brand img{width:28px;height:28px}.tour-brand small{display:inline}
+  .tour-controls{width:100%;justify-content:space-between;gap:0}
+  .tour-controls button{padding-inline:6px}.tour-controls .round{width:31px;height:31px}
+  body{font-size:15px}main header{flex-direction:column;align-items:start;gap:1px;margin-block-end:23px}
+  main{padding-top:19px}main article[data-turn=assistant]{padding-bottom:36px}
+  main h2{font-size:27px}main h3{font-size:20px}main th,main td{font-size:13px;padding:6px}
+  main svg{border-radius:13px;margin:19px 0 24px}
+  .tour-caption{flex-wrap:wrap;gap:9px;padding:10px 12px}.tour-caption strong{font-size:13px}
+  .tour-select{width:100%}.tour-select button{flex:1;padding-inline:5px;min-width:0}
+  .tour-actions{width:100%;justify-content:flex-end}
+  .tour-tip{padding:16px}.tour-tip summary{font-size:14px}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.tour,.tour-caption{background:var(--bg);backdrop-filter:none}}
+@media print{.tour,dialog{display:none}main{width:100%;left:0;padding:0}}

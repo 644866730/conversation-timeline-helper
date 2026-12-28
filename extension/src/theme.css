@@ -1,34 +1,80 @@
-/* Soft Utility, https://www.stylekit.top/zh/styles/soft-utility.
- * Shared offline palette for the injected UI and bundled settings pages. */
+/* One set of semantic colours for the isolated directory and bundled pages.
+   All fonts are system fonts. No resources are fetched from the host website. */
 :root, :host {
-  --font: Inter, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --bg: #ffffff; --canvas: #f4f8f6; --surface: #f4f8f6; --hover: #eaf2ee;
-  --ink: #203b40; --muted: #557077; --line: #d8e3df;
-  --accent: #2d5b63; --accent-hover: #234b52; --on-accent: #ffffff;
-  --tint: #e3f2ec; --mint: #a9d8cc;
-  --gold: #85571b; --gold-bg: #fbefdc; --info: #425e85; --info-bg: #eaf0fb;
-  --danger: #934c49; --danger-bg: #f8eae7; --focus: #a9d8cc80;
-  --shadow: 0 8px 32px #203b4014;
-  --timeline-dot-color: #b5c8c2; --timeline-dot-active-color: var(--accent);
-  --timeline-star-color: var(--gold); --timeline-bar-bg: var(--surface);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  color-scheme: light;
+  --bg: #fff; --canvas: #f5f5f7; --surface: #f0f1f5; --hover: #e8e9ee;
+  --ink: #1d1d1f; --muted: #60616a; --line: #dedfe4; --separator: #00000014;
+  --accent: #0066cc; --accent-hover: #0057b9; --on-accent: #fff;
+  --action: #0071e3; --action-hover: #0066cd; --on-action: #fff;
+  --tint: #e8f2ff; --mint: #a8cfff; --focus: #0071e333; --ring: #0071e3;
+  --gold: #945302; --gold-bg: #fff3da; --star: #e08700;
+  --info: #6946c8; --info-bg: #f0eafe; --success: #14773a; --success-bg: #e2f6e8;
+  --danger: #bb2329; --danger-bg: #fff0ef; --toggle: #26b656;
+  --toggle-off: #b8bac1; --segment: #e9e9ee; --selected: #fff;
+  --frost: #ffffffef; --bar: #fafafcd9; --glass-line: #00000017;
+  --shadow: 0 16px 52px #0e17241a, 0 2px 9px #0e17240b;
+  --soft-shadow: 0 3px 14px #151c2d0b, 0 1px 3px #151c2d06;
+  --seg-shadow: 0 1px 4px #00000017, 0 0 0 1px #00000006;
+  --curve: cubic-bezier(.2,.65,.3,1);
+  --timeline-dot-color: #aeb2ba; --timeline-dot-active-color: var(--ring);
+  --timeline-star-color: var(--star); --timeline-bar-bg: var(--surface);
   --timeline-tooltip-bg: var(--bg); --timeline-tooltip-text: var(--ink);
-  --timeline-tooltip-border: var(--line); --timeline-tooltip-shadow: var(--shadow);
+  --timeline-tooltip-border: var(--glass-line); --timeline-tooltip-shadow: var(--shadow);
   --timeline-tooltip-radius: 16px;
 }
 :root[data-theme="dark"], :host([data-theme="dark"]) {
   color-scheme: dark;
-  --bg: #17292d; --canvas: #112126; --surface: #20363a; --hover: #294449;
-  --ink: #e5f0ed; --muted: #abc0bf; --line: #355157;
-  --accent: #a9d8cc; --accent-hover: #bde5da; --on-accent: #203b40;
-  --tint: #2a4746; --mint: #a9d8cc;
-  --gold: #f3c98b; --gold-bg: #453e2b; --info: #c9d6f2; --info-bg: #283c55;
-  --danger: #e6b7b0; --danger-bg: #432e32; --focus: #a9d8cc50;
-  --shadow: 0 8px 32px #00000030; --timeline-dot-color: #607c7b;
+  --bg: #1c1c1e; --canvas: #0d0d0f; --surface: #2c2c2e; --hover: #39393e;
+  --ink: #f5f5f7; --muted: #b2b2ba; --line: #404045; --separator: #ffffff1a;
+  --accent: #64b5ff; --accent-hover: #8bc7ff; --on-accent: #001c39;
+  --action: #006bd6; --action-hover: #0071e3; --on-action: #fff;
+  --tint: #172f4b; --mint: #335f90; --focus: #409cff4d; --ring: #409cff;
+  --gold: #ffbf54; --gold-bg: #40321a; --star: #ffb340;
+  --info: #c1a8ff; --info-bg: #34284c; --success: #77dc96; --success-bg: #193827;
+  --danger: #ff8e88; --danger-bg: #462426; --toggle: #30d158;
+  --toggle-off: #686870; --segment: #323235; --selected: #57575d;
+  --frost: #1c1c1ef0; --bar: #222226df; --glass-line: #ffffff20;
+  --shadow: 0 20px 60px #0007, 0 2px 10px #0003;
+  --soft-shadow: 0 3px 16px #0003; --seg-shadow: 0 1px 3px #0003, 0 0 0 1px #ffffff08;
+  --timeline-dot-color: #6e717a;
 }
+/* Shadow DOM has a page-selected theme. Standalone pages follow the OS by
+   default, including Chromium 120 builds without light-dark() support. */
 :host([data-theme]) {
-  --timeline-dot-active-color: var(--accent); --timeline-star-color: var(--gold);
+  --timeline-dot-active-color: var(--ring); --timeline-star-color: var(--star);
   --timeline-bar-bg: var(--surface); --timeline-tooltip-bg: var(--bg);
-  --timeline-tooltip-text: var(--ink); --timeline-tooltip-border: var(--line);
+  --timeline-tooltip-text: var(--ink); --timeline-tooltip-border: var(--glass-line);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --bg: #1c1c1e; --canvas: #0d0d0f; --surface: #2c2c2e; --hover: #39393e;
+    --ink: #f5f5f7; --muted: #b2b2ba; --line: #404045; --separator: #ffffff1a;
+    --accent: #64b5ff; --accent-hover: #8bc7ff; --on-accent: #001c39;
+    --action: #006bd6; --action-hover: #0071e3; --on-action: #fff;
+    --tint: #172f4b; --mint: #335f90; --focus: #409cff4d; --ring: #409cff;
+    --gold: #ffbf54; --gold-bg: #40321a; --star: #ffb340;
+    --info: #c1a8ff; --info-bg: #34284c; --success: #77dc96; --success-bg: #193827;
+    --danger: #ff8e88; --danger-bg: #462426; --toggle: #30d158;
+    --toggle-off: #686870; --segment: #323235; --selected: #57575d;
+    --frost: #1c1c1ef0; --bar: #222226df; --glass-line: #ffffff20;
+    --shadow: 0 20px 60px #0007, 0 2px 10px #0003;
+    --soft-shadow: 0 3px 16px #0003; --seg-shadow: 0 1px 3px #0003, 0 0 0 1px #ffffff08;
+  }
+}
+:root, :host { -webkit-font-smoothing: antialiased; }
+:root { accent-color: var(--action); }
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root, :host {
+    --frost: var(--bg) !important; --bar: var(--bg) !important; --glass-line: var(--muted) !important;
+  }
+}
+@media (forced-colors: active) {
+  :root, :host {
+    --focus: Highlight !important; --line: CanvasText !important; --separator: GrayText !important;
+  }
 }
 /* The same reminder is used in the outline and both extension settings views. */
 .update-card {
@@ -42,12 +88,12 @@
 .update-message { font-weight: 550; text-wrap: balance; }
 .update-actions { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; margin-top: 9px; }
 .update-actions button {
-  border-radius: 8px; min-height: 30px; max-width: 100%; padding: 5px 10px;
+  border-radius: 999px; min-height: 30px; max-width: 100%; padding: 5px 10px;
   font-size: 12px; line-height: 1.4; font-weight: 600; white-space: normal;
   overflow-wrap: anywhere; color: var(--accent); background: transparent;
 }
-.update-actions .update-how { color: var(--on-accent); background: var(--accent); }
-.update-actions .update-how:hover { background: var(--accent-hover); }
+.update-actions .update-how { color: var(--on-action); background: var(--action); }
+.update-actions .update-how:hover { background: var(--action-hover); }
 .update-actions .update-later:hover { background: var(--bg); }
 .update-guide { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--mint); font-size: 12px; }
 .update-versions { display: block; color: var(--accent); font-weight: 600; }
@@ -55,14 +101,3 @@
 .update-card .update-manual { user-select: text; cursor: text; }
 .update-card .update-error { color: var(--danger); }
 @media (pointer:coarse) { .update-actions button { min-height: 40px; } }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="dark"]) {
-    color-scheme: dark;
-    --bg: #17292d; --canvas: #112126; --surface: #20363a; --hover: #294449;
-    --ink: #e5f0ed; --muted: #abc0bf; --line: #355157;
-    --accent: #a9d8cc; --accent-hover: #bde5da; --on-accent: #203b40;
-    --tint: #2a4746; --gold: #f3c98b; --gold-bg: #453e2b;
-    --info: #c9d6f2; --info-bg: #283c55; --danger: #e6b7b0;
-    --danger-bg: #432e32; --focus: #a9d8cc50; --shadow: 0 8px 32px #00000030;
-  }
-}

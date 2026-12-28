@@ -1,15 +1,118 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Use and support · Conversation Timeline</title><link rel="icon" href="icon128.png"><link rel="stylesheet" href="site.css"></head><body><header><img src="icon128.png" alt=""><div><strong>Conversation Timeline</strong><br><span>CONVERSATION TIMELINE</span></div></header><main><nav class="site-nav" aria-label="Site navigation"><a href="index-en.html">Overview</a> · <a href="privacy-en.html">Privacy</a> · <a href="support-en.html">Support</a> · <a href="support.html" lang="zh-CN">简体中文</a></nav><h1>Use and support</h1><p class="lead">Find help with message indexing, navigation, and extension settings.</p>
-<div class="actions install-actions"><a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">Install from the Chrome Web Store</a></div>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Help and support · Conversation Timeline</title>
+  <link rel="icon" href="icon128.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="nav-inner">
+    <a class="brand" href="index-en.html"><img src="icon128.png" width="33" height="33" alt="">Conversation Timeline</a>
+    <nav class="links" aria-label="Site navigation">
+      <a class="overview" href="index-en.html">Overview</a>
+      <a href="support-en.html" aria-current="page">Support</a>
+      <a href="privacy-en.html">Privacy</a>
+      <a href="support.html" lang="zh-CN">简体中文</a>
+      <a class="source" href="https://github.com/644866730/conversation-timeline-helper">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    </nav>
+    <button class="switch-theme" type="button" aria-label="Dark appearance" title="Switch appearance" aria-pressed="false" hidden>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A9 9 0 0 1 9.4 3.5a9.1 9.1 0 1 0 11.1 11.1Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    </button>
+  </div>
+</header>
+<main class="doc">
+<h1>Help and support</h1>
+<p class="lead">Get help with installation, navigation and export.</p>
+<details open>
+  <summary>Where is the new outline?</summary>
+  <div class="answer"><p>Refresh your chat. Click the round list button above the timeline or press <kbd>Alt + Shift + T</kbd>. Switch between Messages, Contents and Notes. Use Select to choose multiple turns. The launcher moves with the timeline when you change sides.</p></div>
+</details>
+<details>
+  <summary>Install the source in Edge or Chrome</summary>
+  <div class="answer"><p>Open <code>edge://extensions/</code> in Edge or <code>chrome://extensions/</code> in Chrome, enable developer mode, and load the repository's <code>extension</code> folder, which directly contains <code>manifest.json</code>. Do not load the repository root. Export bookmarks before updating and keep only one version enabled.</p></div>
+</details>
+<details>
+  <summary>Why do some browsers show an update sooner?</summary>
+  <div class="answer"><p>Starting with version 1.12.0, the outline and settings show a reminder when your browser confirms an update for your installation. The Chrome and Edge stores can roll out updates at different times. Choose “How to update” for the versions and steps, or “Remind me later” to wait 24 hours for this version. Unpacked copies do not receive store reminders. Refresh open chats after an update.</p></div>
+</details>
+<details>
+  <summary>The timeline does not appear after installation</summary>
+  <div class="answer"><ol><li>Check that the extension is enabled and allowed to run on the relevant website.</li><li>Open a conversation on chatgpt.com, chat.openai.com, or gemini.google.com.</li><li>Refresh the page after installing or updating the extension.</li><li>Open the extension popup to check its connection, then try Rescan.</li></ol></div>
+</details>
+<details>
+  <summary>An older message is missing or cannot be located</summary>
+  <div class="answer"><p>When you open or switch ChatGPT conversations, the timeline loads the active branch in the background. The outline shows when only part of the history is available. Gemini indexes messages as they load. Select a timeline marker to navigate to the original message. A retry notice appears when the website cannot reveal it. Scroll manually, press Esc, or select Cancel to stop further navigation.</p></div>
+</details>
+<details>
+  <summary>Find bookmarks across conversations</summary>
+  <div class="answer"><p>Open the bookmark library and press <kbd>/</kbd> to search. Escape clears only the search term. The speech bubbles filter the list to one conversation. Ordinary stars store only a fingerprint and date. To add a title and tags, use Organize bookmark on the original message. Saving a link and an offline excerpt are separate choices. Only a saved link can reopen the chat. The message may be unavailable if your account, selected branch or loaded history changes.</p></div>
+</details>
+<details>
+  <summary>Compare or start a new conversation</summary>
+  <div class="answer"><p>Pin a message or code block as reference A and choose Compare with A on another item. To pass on selected turns, open the context editor in the selection preview, review the text and copy it manually. Changing conversations or refreshing clears the temporary reference.</p></div>
+</details>
+<details>
+  <summary>Search, bookmarks, and sections</summary>
+  <div class="answer"><p>Open the page's outline and enter a search term, or use a star button to bookmark a message. Replies with actual headings offer a sections list. Back to reading returns to the position before a navigation jump. Changing the interface language does not translate conversation text or section headings.</p></div>
+</details>
+<details>
+  <summary>Find passages and copy answers</summary>
+  <div class="answer"><p>Search includes prompts and replies by default. Press Enter or Shift+Enter to move between matches. Use Contents to find code, tables, links, formulas and images. The menu next to a message can copy a question and its reply together or the reply alone.</p></div>
+</details>
+<details>
+  <summary>Export specific turns</summary>
+  <div class="answer"><p>Choose Select, enter <code>2,7,9</code> or <code>3-8</code>, then choose Add. Shift-click another checkbox to select a range of visible turns. A turn number counts loaded prompts. A # number identifies an individual message. You can also select turns across searches. Review the preview, optionally choose Replies only, then copy Markdown or export MD or PDF. If an answer was regenerated, remove the changed turn and choose it again.</p></div>
+</details>
+<details>
+  <summary>Notes and reading positions</summary>
+  <div class="answer"><p>Select text in one message, then choose Notes. Only “Save on this device” stores the position, color and your comment. The passage must match the original conversation. Use “Save reading position” to mark your place for 90 days. Choose “Resume reading” when you reopen the same chat. Without stable identifiers, the data stays on this page. In Advanced &amp; Data, open Notes and reading positions to disable the controls or clear each category. Star backups exclude this data.</p></div>
+</details>
+<details>
+  <summary>Change language and appearance</summary>
+  <div class="answer"><p>Use General in the popup or standalone settings page to choose interface language, light/dark appearance, and left/right placement. Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French, and German are available, along with an automatic browser-language option. Language switching preserves search, bookmarks, and reading state.</p></div>
+</details>
+<details>
+  <summary>Export or delete local data</summary>
+  <div class="answer"><p>Choose Markdown or PDF in the directory and select Export chat. For PDF, select Save as PDF in the preview, then choose Save as PDF in the browser print dialog. To save only the filtered list, use the download button beside the filters. Advanced &amp; Data provides v1 star backup, bookmark deletion, per-site controls, shortcuts and a settings reset. The library exports v2 titles, tags and pins. Links and excerpts require separate opt-ins. Backup files are unencrypted. Removing a website conversation leaves local copies intact. Edit a bookmark and uncheck a field to remove it. You control saved export files and must delete them separately. Clearing extension data does not delete the original website conversations.</p></div>
+</details>
+<details>
+  <summary>Share diagnostics</summary>
+  <div class="answer"><p>You can explicitly export diagnostics from Advanced & Data and review the file before sending it. Diagnostics are designed to exclude conversation bodies, raw message IDs, conversation URLs, search terms, and custom selectors. Nothing is uploaded automatically. Screenshots may expose chat content; redact it or reproduce the issue in a nonprivate test conversation.</p></div>
+</details>
+<details>
+  <summary>Keyboard shortcuts</summary>
+  <div class="answer"><dl><dt>Alt+Shift+T</dt><dd>Open or close the outline</dd><dt>Alt+Shift+F</dt><dd>Open message search</dd><dt>Alt+Shift+Up / Down</dt><dd>Previous or next message</dd><dt>Enter / Shift+Enter</dt><dd>Next or previous match in the search field</dd><dt>Esc</dt><dd>Cancel navigation or close the outline</dd></dl></div>
+</details>
+<details>
+  <summary>Outline launcher overlaps top controls</summary>
+  <div class="answer"><p>Version 1.8.1 moves the launcher and rail down by 64 pixels. Reload the extension and refresh ChatGPT and Gemini pages to apply the position fix.</p></div>
+</details>
+
 <section class="check"><h2>Contact the publisher</h2><p>Publisher: GuanChanghao</p><p>Support and privacy contact: <a href="mailto:NikieRamamonjisoa@gmail.com">NikieRamamonjisoa@gmail.com</a></p><p>Include the extension version, browser version, whether you use ChatGPT or Gemini, and steps to reproduce the issue. Do not send passwords, verification codes, cookies, login tokens, or private conversations.</p></section>
-<h2>Install the source in Edge or Chrome</h2><p>Open <code>edge://extensions/</code> in Edge or <code>chrome://extensions/</code> in Chrome, enable developer mode, and load the repository's <code>extension</code> folder, which directly contains <code>manifest.json</code>. Do not load the repository root. Export bookmarks before updating and keep only one version enabled.</p>
-<h2>Why do some browsers show an update sooner?</h2><p>Starting with version 1.12.0, the outline and settings show a reminder when your browser confirms an update for your installation. The Chrome and Edge stores can roll out updates at different times. Choose “How to update” for the versions and steps, or “Remind me later” to wait 24 hours for this version. Unpacked copies do not receive store reminders. Refresh open chats after an update.</p>
-<h2>The timeline does not appear after installation</h2><ol><li>Check that the extension is enabled and allowed to run on the relevant website.</li><li>Open a conversation on chatgpt.com, chat.openai.com, or gemini.google.com.</li><li>Refresh the page after installing or updating the extension.</li><li>Open the extension popup to check its connection, then try Rescan.</li></ol>
-<h2>An older message is missing or cannot be located</h2><p>When you open or switch ChatGPT conversations, the timeline loads the active branch in the background. The outline shows when only part of the history is available. Gemini indexes messages as they load. Select a timeline marker to navigate to the original message. A retry notice appears when the website cannot reveal it. Scroll manually, press Esc, or select Cancel to stop further navigation.</p>
-<h2>Search, bookmarks, and sections</h2><p>Open the page's outline and enter a search term, or use a star button to bookmark a message. Replies with actual headings offer a sections list. Back to reading returns to the position before a navigation jump. Changing the interface language does not translate conversation text or section headings.</p>
-<h2>Change language and appearance</h2><p>Use General in the popup or standalone settings page to choose interface language, light/dark appearance, and left/right placement. Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish, French, and German are available, along with an automatic browser-language option. Language switching preserves search, bookmarks, and reading state.</p>
-<h2>Export or delete local data</h2><p>Choose Markdown or PDF in the directory and select Export chat. For PDF, select Save as PDF in the preview, then choose Save as PDF in the browser print dialog. To save only the filtered list, use the download button beside the filters. Advanced & Data provides bookmark backup, Clear bookmarks, and Restore defaults. You control saved export files and must delete them separately. Clearing extension data does not delete the original website conversations.</p>
-<h2>Share diagnostics</h2><p>You can explicitly export diagnostics from Advanced & Data and review the file before sending it. Diagnostics are designed to exclude conversation bodies, raw message IDs, conversation URLs, search terms, and custom selectors. Nothing is uploaded automatically. Screenshots may expose chat content; redact it or reproduce the issue in a nonprivate test conversation.</p>
-<h2>Keyboard shortcuts</h2><dl><dt>Alt+Shift+T</dt><dd>Open or close the outline</dd><dt>Alt+Shift+F</dt><dd>Open message search</dd><dt>Alt+Shift+Up / Down</dt><dd>Previous or next message</dd><dt>Esc</dt><dd>Cancel navigation or close the outline</dd></dl>
-<h2>Outline launcher overlaps top controls</h2><p>Version 1.8.1 moves the launcher and rail down by 64 pixels. Reload the extension and refresh ChatGPT and Gemini pages to apply the position fix.</p>
-<p class="check">This is an independently developed, unofficial extension. Website changes may affect its behavior. This support contact is not official Microsoft, OpenAI, or Google customer support.</p><h2>Open source and feedback</h2><p>The current source version is 1.10.0. See the <a href="https://github.com/644866730/conversation-timeline-helper">GitHub repository</a> for source, installation, and validation limits. Use <a href="https://github.com/644866730/conversation-timeline-helper/issues">Issues</a> for ordinary bugs, and email the contact above for private security or privacy reports.</p></main><footer>GuanChanghao · Local processing · Unofficial extension</footer></body></html>
+<p>This is an independently developed, unofficial extension. Website changes may affect its behavior. This support contact is not official Microsoft, OpenAI, or Google customer support.</p>
+<h2>Open source and feedback</h2><p>The current source version is 2.1.0. See the <a href="https://github.com/644866730/conversation-timeline-helper">GitHub repository</a> for source, installation, and validation limits. Use <a href="https://github.com/644866730/conversation-timeline-helper/issues">Issues</a> for ordinary bugs, and email the contact above for private security or privacy reports.</p>
+<div class="actions install-actions">
+      <a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">Add to Chrome</a>
+      <a class="pill" href="https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme">Add to Edge</a>
+    </div>
+</main>
+<footer class="footer">
+  <div class="wrap">
+
+    <div class="footer-links">
+      <span>GuanChanghao · Conversation Timeline</span>
+      <a href="support-en.html">Support</a>
+      <a href="privacy-en.html">Privacy</a>
+      <a href="https://github.com/644866730/conversation-timeline-helper/issues">Report an issue</a>
+      <a href="mailto:NikieRamamonjisoa@gmail.com">Contact the publisher</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

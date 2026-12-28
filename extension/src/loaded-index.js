@@ -47,10 +47,12 @@
       const value = parts.length ? parts.map(p => p.text).filter(Boolean).join('\n\n') : typeof row.text === 'string' ? row.text : '';
       const text = C.normalizeText(value.slice(0, limit));
       budget -= text.length;
-      const placeholder = text ? null : {key: '[非文本消息或内容尚未呈现]', detail: ''};
+      // Without a rendered row, an empty transcript record cannot confirm
+      // whether this is non-text media or an unresolved reply. Warn on export.
+      const placeholder = text ? null : {key: '[非文本消息或内容尚未呈现]', detail: '', pending:true};
       const aliases = [...new Set([...messageIds.slice(1), ...parts.flatMap(p => p.ids)].map(id => messageKey(id, role)).concat(turnAlias || []))].filter(k => k !== key);
       items.push({key, role, text, preview: C.excerpt(text, 110), placeholder, aliases, messageIds,
-        navigationKeys: turnKey ? [turnKey] : [], outline: [], target: null, content: null,
+        branchTurn:turnKey, navigationKeys: turnKey ? [turnKey] : [], outline: [], target: null, content: null,
         native: true, source: 'chat-thread', truncated: row.truncated === true || value.length > limit,
         markdown:value, parts, signature: key + ':' + C.hash(text)});
     }
@@ -163,7 +165,7 @@
       const preferred = !branch.text || (!item.placeholder && item.text && !item.truncated) ? item : branch;
       const markdown = branch.role === 'assistant' ? replyBody(branch,fragments) : item.markdown || branch.markdown;
       const text = fragments.length > 1 ? C.normalizeText(markdown.slice(0,120000)) : preferred.text;
-      const merged = {...item, key:branch.key, text, preview:C.excerpt(text,110), markdown,
+      const merged = {...item, key:branch.key, branchTurn:branch.branchTurn, text, preview:C.excerpt(text,110), markdown,
         content: !item.placeholder || preferred === item ? item.content : null,
         placeholder: preferred.placeholder, truncated: fragments.length > 1 ? markdown.length > 120000 : preferred.truncated,
         signature: preferred.signature, domSignature:item.signature,

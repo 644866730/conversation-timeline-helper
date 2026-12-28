@@ -114,7 +114,7 @@ class Harness:
   if modern:self.page.evaluate('NF.modern=true;NF.all()')
   self.cdp=context.new_cdp_session(self.page);frame=self.cdp.send('Page.getFrameTree')['frameTree']['frame']['id']
   self.world=self.cdp.send('Page.createIsolatedWorld',{'frameId':frame,'worldName':'gtn-real-isolated-test'})['executionContextId']
-  for f in ['tests/browser-mock.js','src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','src/styles.js']:
+  for f in ['tests/browser-mock.js','src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','vendor/marked/marked.umd.js','src/reading-core.js','src/reading-dom.js','src/annotations.js','src/workspace-core.js','src/workspace.js','src/reading-tools.js','src/styles.js']:
    source=read(f)
    if limit and f=='src/navigation-core.js':source=source.replace('timeout: 60000',f'timeout: {limit}').replace('stalled: 8000',f'stalled: {limit}')
    self.ev(source)

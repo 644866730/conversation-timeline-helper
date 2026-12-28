@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "Conversation Timeline 对话时间线 : GPT/Gemini",
-  "version": "1.12.1",
-  "description": "为 ChatGPT 和 Gemini 提供对话时间轴、搜索、预览和本地收藏。支持按顺序导出已加载的提问与完整回复，可选 Markdown 或 PDF。",
+  "version": "2.1.2",
+  "description": "为 ChatGPT 和 Gemini 提供时间轴、全文定位、跨对话收藏、文本与代码对照、划词标注和续读。可多选问答，复制为新对话上下文或导出 Markdown、PDF。",
   "minimum_chrome_version": "120",
   "permissions": [
     "storage"
   ],
-  "background": {"service_worker": "src/background.js"},
+  "background": {"service_worker": "src/worker-v2.js"},
   "action": {
     "default_title": "Conversation Timeline 对话时间线 : GPT/Gemini · 设置与诊断",
     "default_popup": "popup/popup.html",
@@ -56,6 +56,7 @@
         "https://chat.openai.com/*",
         "https://gemini.google.com/*"
       ],
+      "css": ["src/highlights.css"],
       "js": [
         "src/i18n.js",
         "src/core.js",
@@ -69,6 +70,13 @@
         "src/navigation-core.js",
         "src/navigation.js",
         "src/preview-guard.js",
+        "vendor/marked/marked.umd.js",
+        "src/reading-core.js",
+        "src/reading-dom.js",
+        "src/annotations.js",
+        "src/workspace-core.js",
+        "src/workspace.js",
+        "src/reading-tools.js",
         "src/styles.js",
         "src/content.js"
       ],

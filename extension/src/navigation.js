@@ -221,9 +221,12 @@
       const item = getItem(t.key);
       if (!item?.target?.isConnected) return null;
       const section = t.anchor?.(item), node = section || item.target;
-      const root = A.findScrollParent(node), bounds = A.scrollBounds(root);
+      const root = A.findScrollParent(section ? item.target : node), bounds = A.scrollBounds(root);
       const y = A.scrollTop(root), edge = A.viewportTop(root), rect = node.getBoundingClientRect();
-      const local = rect.top - edge, offset = t.offset ?? clearance(root);
+      const local = rect.top - edge;
+      // Preserve a manually saved place inside a long answer across reflow.
+      const offset = t.offset < 0 && Number.isFinite(t.relativeHeight) && t.relativeHeight > 0 ?
+        Math.max(1-rect.height,t.offset * rect.height / t.relativeHeight) : t.offset ?? clearance(root);
       // A physical edge inside a paged transcript may replace the entire
       // mounted window. Leave a small inset only on the side with missing
       // history. True first/last messages must be able to reach the edge.
@@ -233,9 +236,35 @@
         if (y + local - offset <= min + 6 && !all[0]?.target?.isConnected) min += 6;
         if (y + local - offset >= max - 6 && !all.at(-1)?.target?.isConnected) max -= 6;
       }
-      return {root, y, local, height:root.scrollHeight, section:!!section,
+      return {root, y, local, height:root.scrollHeight, viewport:viewport(root), section:!!section,
         destination: Math.max(min, Math.min(max, y + local - offset)),
         visible: rect.bottom > rect.top && rect.bottom > edge && local < viewport(root)};
+    }
+    // ChatGPT can briefly shrink the virtual list below the requested scrollTop
+    // while replacing rows. Observe the browser hitting that smaller maximum,
+    // even if the spacer grows back before the normal verification pass.
+    async function verifyLanding(t, goal, landedAt) {
+      const {root} = goal;
+      if (!virtualChat(root)) return await sleep(t,80) ? {clamped:false} : null;
+      let frame, witness;
+      const sample = () => {
+        if (!valid(t) || !root.isConnected || viewport(root) !== goal.viewport) return;
+        if (root.scrollHeight >= goal.height) return;
+        const max = A.scrollBounds(root).max;
+        if (landedAt <= max + 2 || Math.abs(A.scrollTop(root) - max) > 2) return;
+        const at = landing(t);
+        if (at?.root === root && at.visible && revealed(t,root)) witness = at;
+      };
+      const tick = () => { sample(); if (!witness && valid(t)) frame = requestAnimationFrame(tick); };
+      tick();
+      try {
+        if (!await sleep(t,80)) return null;
+        sample();
+        if (!witness) return {clamped:false};
+        // Never report the temporary bottom as a successful landing.
+        if (!await sleep(t,96)) return null;
+        return {clamped:true, witness};
+      } finally { cancelAnimationFrame(frame); }
     }
     async function align(t) {
       // Recheck preview/route ownership immediately before the first write.
@@ -251,7 +280,8 @@
           if (!await land(t,root,destination) || !valid(t)) return false;
         } else scroll(root,destination);
         const landedAt = A.scrollTop(root);
-        if (!await sleep(t,80)) return false;
+        const verification = await verifyLanding(t,goal,landedAt);
+        if (!verification || !valid(t)) return false;
         hooks.scan(); if (!valid(t)) return false;
         const actual = landing(t);
         if (!actual || actual.root !== root || !root.isConnected) return false;
@@ -260,7 +290,11 @@
         // Native scroll anchoring may shift both scrollTop and the absolute
         // message position by the same amount during a prepend. Any other
         // unobserved scroll belongs to the reader and must never be undone.
-        if (Math.abs(actual.y - landedAt) > 2 && (actual.height === goal.height || drift > 4)) {
+        const witness = verification.witness;
+        const clamped = verification.clamped && actual.visible && actual.viewport === goal.viewport &&
+          revealed(t,root) && (Math.abs(actual.y - witness.y) <= 2 ||
+            (actual.height !== witness.height && Math.abs(actual.local - witness.local) <= 4));
+        if (!clamped && Math.abs(actual.y - landedAt) > 2 && (actual.height === goal.height || drift > 4)) {
           cancel('scroll-changed'); return false;
         }
         if (Math.abs(actual.y - actual.destination) <= 3 && actual.visible) {
@@ -269,18 +303,18 @@
         }
         // Correct only a measured layout change while the click still owns
         // the viewport. A blocked scroll or continuous churn must fail safely.
-        if (drift <= 2 && actual.height === goal.height) return false;
+        if (!clamped && drift <= 2 && actual.height === goal.height) return false;
         goal = actual;
       }
       return false;
     }
-    async function jump(key, {anchor, offset} = {}) {
+    async function jump(key, {anchor, offset, relativeHeight} = {}) {
       cancel('superseded');
       if (destroyed || !hooks.enabled()) return {ok:false, reason:'disabled'};
       hooks.scan(); const original=getItem(key);
       if (!original) return {ok:false,reason:'not-observed'};
       const t={key:original.key,route:hooks.route(),controller:new AbortController(),started:performance.now(),
-        method:original.target?.isConnected?'direct':'scroll',anchor,offset};
+        method:original.target?.isConnected?'direct':'scroll',anchor,offset,relativeHeight};
       task=t; emit('locating',{method:t.method,steps:0,reason:'',durationMs:0});
       let reason='timeout', previousSign=null, scale=1, lastFingerprint='', progressAt=performance.now(), buttonAt=0, step=0, lastPosition=null;
       try {

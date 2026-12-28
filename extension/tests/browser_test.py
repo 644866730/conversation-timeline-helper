@@ -28,7 +28,7 @@ def main():
         context=browser.new_context(viewport={'width':1440,'height':1000},reduced_motion='reduce',locale='zh-CN')
         page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
         page.set_content(html('demo/index.html'));page.add_style_tag(content=read('demo/demo.css'))
-        for f in ['demo/fixture.js','tests/browser-mock.js','src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','src/styles.js']:page.add_script_tag(content=read(f))
+        for f in ['demo/fixture.js','tests/browser-mock.js','src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','vendor/marked/marked.umd.js','src/reading-core.js','src/reading-dom.js','src/annotations.js','src/workspace-core.js','src/workspace.js','src/reading-tools.js','src/styles.js']:page.add_script_tag(content=read(f))
         page.evaluate("globalThis.__testLocation={href:'https://chatgpt.com/c/start'}")
         source='((location)=>{\n'+read('src/content.js')+'\n})(globalThis.__testLocation);'
         page.add_script_tag(content=source);expect.set_options(timeout=3500)
@@ -189,6 +189,71 @@ def main():
             rows.last.locator('.message-link').click();expect(ui.locator('.return-reading')).to_be_enabled(timeout=6000)
             reset(thread='return-new-route');expect(ui.locator('.return-reading')).to_be_disabled()
         run('Return restores the reading offset, stays in memory and resets on route changes',reading_return)
+        def copy_fallback():
+            reset(n=2)
+            page.evaluate("""() => Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied')}}})""")
+            try:
+                rows.first.locator('[data-action=row-more]').click()
+                ui.locator('[data-action=copy-reply]').click()
+                fallback=ui.locator('.reading-copy')
+                expect(fallback).to_be_visible()
+                assert fallback.evaluate('n=>n.readOnly && n.selectionStart===0 && n.selectionEnd===n.value.length')
+                assert '让每个问题都有一个落点' in fallback.input_value() and '先把阅读路径做好' not in fallback.input_value()
+                fallback.press('Escape')
+                expect(ui.locator('.reading-sheet')).to_be_hidden()
+            finally:
+                page.evaluate('delete navigator.clipboard')
+        run('Denied clipboard access keeps only the requested reply ready for manual copying',copy_fallback)
+        def annotation_guards():
+            reset(n=2)
+            select="""()=>{const r=document.createRange(),s=getSelection();r.selectNodeContents(document.querySelector('.assistant .content p'));s.removeAllRanges();s.addRange(r)}"""
+            page.evaluate("""chrome.storage.local.set({'gtn:reader:selection':false,'gtn:reader:progress':false})""")
+            page.evaluate(select);page.wait_for_timeout(240)
+            expect(ui.locator('[data-action=annotate]')).to_be_hidden()
+            expect(ui.locator('[data-action=mark-reading]')).to_be_hidden()
+            page.evaluate("""chrome.storage.local.set({'gtn:reader:selection':true,'gtn:reader:progress':true})""")
+            page.evaluate(select)
+            ui.locator('[data-action=annotate]').click()
+            ui.locator('[data-action=keep-local]').check()
+            ui.locator('.reading-note').fill('private test note')
+            page.evaluate('GTNTest.failNextWrite=true')
+            ui.locator('[data-action=save-note]').click()
+            expect(ui.locator('.toast')).to_contain_text('保存失败')
+            expect(ui.locator('.reading-note')).to_have_value('private test note')
+            assert not any(key.startswith('gtn:mark:') for key in page.evaluate('chrome.storage.local.get(null)'))
+            ui.locator('[data-action=save-note]').click()
+            expect(ui.locator('.annotation-card')).to_contain_text('private test note')
+            assert 'private test note' not in json.dumps(status())
+            setting('enabled',False)
+            expect(ui.locator('.panel')).to_be_hidden()
+            assert not page.evaluate("CSS.highlights.has('gtn-ct-gold')")
+            setting('enabled',True)
+            send('GTN_OPEN')
+            expect(ui.locator('.message-row')).to_have_count(2)
+            assert page.evaluate("CSS.highlights.has('gtn-ct-gold')")
+        run('Reading opt-outs, storage quota recovery, diagnostic privacy and highlight cleanup',annotation_guards)
+        def reading_spa():
+            reset(n=3)
+            ui.locator('[data-action=pick-mode]').click()
+            rows.last.locator('.round-check').check()
+            ui.locator('[data-action=preview-picked]').click()
+            expect(ui.locator('.preview-entry')).to_have_count(2)
+            page.evaluate("""()=>{__testLocation.href='https://chatgpt.com/c/reading-route2';window.dispatchEvent(new PopStateEvent('popstate'));GTNFixture.setLayout('modern',3,'reading-route2')}""")
+            scan()
+            expect(ui.locator('.reading-sheet')).to_be_hidden()
+            expect(ui.locator('.preview-entry')).to_have_count(0)
+            expect(ui.locator('.round-check')).to_have_count(0)
+            expect(ui.locator('.pick-count')).to_have_count(0)
+            count(3)
+        run('Switching chats without a reload removes selections and the old export preview',reading_spa)
+        def expired_progress():
+            reset(n=2)
+            page.evaluate("""()=>chrome.storage.local.set({'gtn:progress:0123456789abcdef':{v:1,item:GTNextCore.hash('m'),offset:40,time:Date.now()-91*86400000}})""")
+            page.add_script_tag(content=source)
+            page.wait_for_function("""async()=>!Object.hasOwn(await chrome.storage.local.get(null),'gtn:progress:0123456789abcdef')""")
+            send('GTN_OPEN')
+            expect(ui.locator('[data-action=resume-reading]')).to_be_hidden()
+        run('A 91-day-old manual reading record is removed on startup',expired_progress)
         def reply_outline():
             reset(n=1);setting('includeAssistant',True);setting('smoothScroll',False)
             page.evaluate("""()=>{const c=document.querySelector('.assistant .content'),space=document.createElement('div'),h=document.createElement('h2'),tail=document.createElement('div'),hidden=document.createElement('h2');space.style.height='1000px';h.id='chapter-target';h.textContent='安装与验证步骤';tail.style.height='900px';hidden.hidden=true;hidden.textContent='不可见的标题';c.append(space,h,tail,hidden);}""")
@@ -280,6 +345,21 @@ def main():
             assert not any(k.startswith('gtn:star:') for k in page.evaluate('chrome.storage.local.get(null)'))
             page.add_script_tag(content=source);send('GTN_OPEN');scan();expect(rows.nth(1).locator('.star-button')).to_have_attribute('aria-pressed','false')
         run('No stable conversation ID means memory-only bookmarks',ephemeral)
+        def private_session():
+            page.evaluate("chrome.extension={inIncognitoContext:true}")
+            try:
+                reset(thread='incognito-bookmark')
+                rows.nth(1).locator('.star-button').click()
+                expect(rows.nth(1).locator('.star-button')).to_have_attribute('aria-pressed','true')
+                expect(ui.locator('.toast')).to_contain_text('仅在本页')
+                assert not status()['persistentBookmarks']
+                assert not any(k.startswith('gtn:star:') for k in page.evaluate('chrome.storage.local.get(null)'))
+                rows.nth(1).locator('[data-action=row-more]').click()
+                expect(ui.locator('[data-action=organize-star]')).to_be_disabled()
+            finally:
+                page.evaluate('delete chrome.extension')
+                reset(thread='regular-again')
+        run('Private window keeps its new stars in memory and disables the library editor',private_session)
         def race():
             reset(thread='old');page.evaluate("__testLocation.href='https://chatgpt.com/c/new';window.dispatchEvent(new PopStateEvent('popstate'))")
             scan();count(0);page.evaluate("GTNFixture.setLayout('modern',3,'new')");scan();count(3)
@@ -348,24 +428,24 @@ def main():
         def palette():
             reset();node=ui.locator('.marker').nth(1)
             a=node.evaluate("e=>{const c=getComputedStyle(e,'::after');return [c.width,c.height,c.backgroundColor,c.borderRadius]}")
-            assert a==['12px','12px','rgb(181, 200, 194)','50%'],a
+            assert a==['12px','12px','rgb(174, 178, 186)','50%'],a
             page.wait_for_timeout(200)
             active=ui.locator('.marker.active').evaluate("e=>getComputedStyle(e,'::after').boxShadow")
-            assert 'rgb(45, 91, 99)' in active and '3px' in active,active
+            assert 'rgb(0, 113, 227)' in active and '3px' in active,active
             page.evaluate("document.documentElement.dataset.theme='dark'")
             expect(ui).to_have_attribute('data-theme','dark')
             page.wait_for_timeout(250)
-            assert node.evaluate("e=>getComputedStyle(e,'::after').backgroundColor")=='rgb(96, 124, 123)'
+            assert node.evaluate("e=>getComputedStyle(e,'::after').backgroundColor")=='rgb(110, 113, 122)'
             page.wait_for_timeout(200)
-            assert 'rgb(169, 216, 204)' in ui.locator('.marker.active').evaluate("e=>getComputedStyle(e,'::after').boxShadow")
-        run('Soft Utility: circular markers and distinct light/dark teal active rings',palette)
+            assert 'rgb(64, 156, 255)' in ui.locator('.marker.active').evaluate("e=>getComputedStyle(e,'::after').boxShadow")
+        run('Directory: circular markers and distinct blue active rings in light and dark modes',palette)
         def amber():
             reset();ui.locator('.marker').nth(1).click(button='right')
             expect(ui.locator('.marker').nth(1)).to_have_class(re.compile('starred'))
             page.wait_for_timeout(250)
-            assert ui.locator('.marker').nth(1).evaluate("e=>getComputedStyle(e,'::after').backgroundColor")=='rgb(133, 87, 27)'
+            assert ui.locator('.marker').nth(1).evaluate("e=>getComputedStyle(e,'::after').backgroundColor")=='rgb(224, 135, 0)'
             expect(ui.locator('.toast')).to_be_hidden()
-        run('Soft Utility: warm bookmark marker with quiet right-click feedback',amber)
+        run('Directory: warm bookmark marker with quiet right-click feedback',amber)
         def tooltip_contract():
             reset(n=2);page.evaluate("document.querySelector('[data-user-message-bubble]').textContent='这是一条用来测试三行截断的长消息，含有中文、emoji🙂和 English words。'.repeat(20)")
             scan();ui.locator('[data-action=close]').click();ui.locator('.marker').first.hover();tip=ui.locator('.tooltip');expect(tip).to_be_visible()
@@ -374,7 +454,7 @@ def main():
             b=tip.bounding_box();assert b['height']<=76 and b['width']==280,b
             c=tip.evaluate("e=>{const s=getComputedStyle(e);return [s.fontSize,s.lineHeight,s.borderRadius,s.paddingTop,s.paddingLeft]}")
             assert c==['12px','18px','16px','10px','12px'],c
-        run('Soft Utility: plain-text three-line preview with a 16px corner radius',tooltip_contract)
+        run('Directory: plain-text three-line preview with a 16px corner radius',tooltip_contract)
         def fixed_density():
             reset(n=400);values=ui.locator('.marker').evaluate_all("a=>a.map(e=>parseFloat(e.style.top))")
             assert len(values)==400 and abs(values[0]-16)<.01 and abs(values[-1]-820)<.01
@@ -434,7 +514,7 @@ def main():
         pop.evaluate("GTNTest.popupStatus={ok:true,version:'1.4.2',enabled:true,users:8,assistants:8,adapter:'Chat/Work',diagnostics:{users:8,assistants:8}}")
         pop.add_script_tag(content=read('popup/popup.js'))
         def popup_settings():
-            expect(pop.locator('#role-count')).to_contain_text('8 条提问');pop.locator('#theme').select_option('dark');assert pop.evaluate('chrome.storage.local.get(null)')['gtn:setting:theme']=='dark'
+            expect(pop.locator('.metrics')).to_have_attribute('title',re.compile('8 条提问'));pop.locator('#theme').select_option('dark');assert pop.evaluate('chrome.storage.local.get(null)')['gtn:setting:theme']=='dark'
         run('Popup status and individual settings keys (MOCK API)',popup_settings)
         def popup_platforms():
             for platform,label in [('gemini','Gemini'),('chatgpt','ChatGPT')]:
@@ -452,7 +532,7 @@ def main():
         run('Popup selector validation prevents invalid persistence',popup_selectors)
         def popup_clear():
             pop.evaluate("()=>{window.confirm=()=>false;globalThis.sk=GTNextCore.starKey(GTNextCore.scopeFromURL('https://chatgpt.com/c/a'),'m');return chrome.storage.local.set({[sk]:{version:1,savedAt:123}});}")
-            pop.locator('summary').nth(1).click();pop.locator('#clear-bookmarks').click();assert pop.evaluate('chrome.storage.local.get(null)')[pop.evaluate('sk')]
+            pop.locator('#bookmark-details summary').click();pop.locator('#clear-bookmarks').click();assert pop.evaluate('chrome.storage.local.get(null)')[pop.evaluate('sk')]
             pop.evaluate('window.confirm=()=>true');pop.locator('#clear-bookmarks').click();d=pop.evaluate('chrome.storage.local.get(null)')
             assert not any(k.startswith('gtn:star:') for k in d) and d['gtn:setting:theme']=='dark'
         run('Popup destructive clear asks confirmation and preserves settings',popup_clear)
@@ -462,7 +542,7 @@ def main():
             pop.locator('#export-diagnostics').click();d=pop.evaluate('async()=>JSON.parse(await GTNTest.blobs.get(GTNTest.download.url).text())');assert 'customUserSelector' not in d['settings']
         run('Popup safe JSON serialization (actual downloads not attempted)',popup_export)
         def popup_offline():
-            pop.evaluate('GTNTest.unsupported=true');pop.locator('#tab-general').click();expect(pop.locator('#coverage')).to_contain_text('未连接')
+            pop.evaluate('GTNTest.unsupported=true');pop.locator('#tab-general').click();expect(pop.locator('#status-dot')).to_have_attribute('title','未连接')
             pop.locator('#side').select_option('left');assert pop.evaluate('chrome.storage.local.get(null)')['gtn:setting:side']=='left'
         run('Popup remains configurable when no content script is connected',popup_offline)
         # Clearly labelled local demonstration screenshots.
@@ -470,7 +550,7 @@ def main():
         page.wait_for_timeout(3100);ui.locator('.marker').nth(2).hover();page.wait_for_timeout(150);page.screenshot(path=str(ROOT/'docs/preview-light.png'))
         page.evaluate("document.documentElement.dataset.theme='dark'");page.wait_for_timeout(350);page.screenshot(path=str(ROOT/'docs/preview-dark.png'))
         for d in pop.locator('details').all():d.evaluate('(e)=>e.open=false')
-        pop.set_viewport_size({'width':400,'height':592});pop.screenshot(path=str(ROOT/'docs/preview-settings.png'))
+        pop.set_viewport_size({'width':400,'height':488});pop.screenshot(path=str(ROOT/'docs/preview-settings.png'))
         def no_errors():assert not errors,errors
         run('No uncaught page exceptions',no_errors)
         result={'mode':'Local DOM simulation; chrome APIs mocked; location injected','browser':browser.version,'executedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'passed':sum(r['status']=='passed' for r in results),'failed':sum(r['status']=='failed' for r in results),'notValidated':['Native extension installation/runtime','Real logged-in ChatGPT UI','Account-specific rollout variants','Real storage persistence across browser restart'],'pageErrors':errors,'tests':results}

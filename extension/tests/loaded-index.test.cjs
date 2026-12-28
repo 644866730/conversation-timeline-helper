@@ -19,6 +19,16 @@ test('text-only streaming on same node keeps a single identity',()=>{const x=I.c
 test('recycled node with new native ID is not a streaming continuation',()=>{const x=I.create(),target={isConnected:true};x.collect([m(1,{target})]);const out=x.collect([m(3,{target})]);assert.equal(out.length,2);assert.equal(out[0].target,null);assert.equal(out[1].target,target);});
 test('identical content with different native IDs remains distinct',()=>{const x=I.create();assert.equal(x.collect([m(1,{text:'same'}),m(3,{text:'same'})]).length,2);});
 test('duplicate stable input IDs are deduplicated',()=>{const x=I.create();assert.equal(x.collect([m(1),m(1)]).length,1);});
+test('empty virtual replies stay pending only until real text or known media mounts',()=>{
+  const thread=I.prepareThread([{role:'assistant',ids:['unresolved'],text:''}]);
+  assert.equal(thread[0].placeholder.pending,true);
+  const row={...thread[0],target:{isConnected:true},content:{isConnected:true}};
+  const answer=I.mergeThread(thread,[{...row,placeholder:null,text:'ready',markdown:'ready'}])[0];
+  assert.equal(answer.placeholder,null);
+  assert.equal(answer.markdown,'ready');
+  const media=I.mergeThread(thread,[{...row,placeholder:{key:'[图片、音频或其他非文本消息]',detail:''}}])[0];
+  assert.equal(media.placeholder.pending,undefined);
+});
 test('prepending identical text-only prompts keeps each mounted target and its existing key', () => {
   const index = I.create(), targets = Array.from({length:5},()=>({isConnected:true}));
   const prompts = order => order.map((n,i)=>m(2*n,{key:'text:user:same:'+(i+1),native:false,text:'继续',target:targets[n]}));

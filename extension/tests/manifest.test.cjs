@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const root=path.join(__dirname,'..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'manifest.json'),'utf8'));
 const scripts=manifest.content_scripts.flatMap(e=>e.js);
-const executableScripts=[...scripts,manifest.background.service_worker,'print/open.js','popup/i18n.js','popup/popup.js'];
+const executableScripts=[...scripts,manifest.background.service_worker,'src/background.js','print/open.js','popup/i18n.js','popup/popup.js','popup/library.js'];
 test('MV3: storage only; no cookies, tabs, debugger, webRequest, broad hosts or remote resources',()=>{assert.equal(manifest.manifest_version,3);assert.deepEqual(manifest.permissions,['storage']);assert.equal(manifest.host_permissions,undefined);assert.equal(manifest.web_accessible_resources,undefined);});
 test('site-limited scripts: early reload guard is isolated, and React MAIN helper remains ChatGPT-only',()=>{
  assert.equal(manifest.content_scripts.length,3);
@@ -47,8 +47,11 @@ test('print preview, worker and licensed parser are packaged locally',()=>{
   assert.doesNotMatch(ref[1],/^[a-z]+:|^\/\//i);
   assert.ok(fs.statSync(path.resolve(root,'print',ref[1])).size>0);
  }
- assert.equal(manifest.background.service_worker,'src/background.js');
- assert.match(fs.readFileSync(path.join(root,manifest.background.service_worker),'utf8'),/importScripts\('\.\.\/print\/open\.js', 'update-core\.js'\)/);
+ assert.equal(manifest.background.service_worker,'src/worker-v2.js');
+ const entry=fs.readFileSync(path.join(root,manifest.background.service_worker),'utf8');
+ assert.match(entry,/importScripts\('background\.js'\)/);
+ assert.match(entry,/importScripts\('core\.js', 'workspace-core\.js'\)/);
+ assert.match(fs.readFileSync(path.join(root,'src/background.js'),'utf8'),/importScripts\('\.\.\/print\/open\.js', 'update-core\.js'\)/);
  assert.ok(fs.statSync(path.join(root,'print/open.js')).size>0);
  assert.ok(fs.statSync(path.join(root,manifest.background.service_worker)).size>0);
  assert.ok(fs.statSync(path.join(root,'vendor/marked/LICENSE.md')).size>0);

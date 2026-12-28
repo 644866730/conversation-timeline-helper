@@ -1,6 +1,6 @@
-# 对话时间线 · v1.12.1
+# 对话时间线 · v2.1.2
 
-**Conversation Timeline** 为 ChatGPT 与 Gemini 网页提供时间轴、消息搜索、收藏和章节导航，适用于 Microsoft Edge 和 Chrome。
+**Conversation Timeline** 为 ChatGPT 与 Gemini 网页提供时间轴、逐处搜索、跨对话收藏、原文对照、按轮导出、标注与续读，适用于 Microsoft Edge 和 Chrome。
 
 **[从 Microsoft Edge 扩展商店安装](https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme)** · **[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
 
@@ -12,6 +12,11 @@
 
 | 版本 | 主要变化 |
 | --- | --- |
+| [2.1.2](extension/docs/RELEASE_2.1.2.md) | 修复 ChatGPT 切换会话后部分回复缺失、续读偏移、前进和返回时的键盘焦点，以及收藏中心的窗口选择。 |
+| [2.1.1](extension/docs/RELEASE_2.1.1.md) | 精简目录、弹窗和收藏卡片，增加 Shift 连选、行内搜索定位与收藏高亮。 |
+| [2.1.0](extension/docs/RELEASE_2.1.0.md) | 重新设计目录、弹窗、设置、收藏和打印预览，更新深色及窄屏布局，保留原有权限和数据格式。 |
+| [2.0.0](extension/docs/RELEASE_2.0.0.md) | 跨对话收藏、逐行对照、复制新对话上下文、分站开关和自定义快捷键。 |
+| [1.16.0](extension/docs/RELEASE_1.16.0.md) | 默认搜索回复，逐处定位原文，查看代码和表格，挑选问答导出，手动标注和继续阅读。 |
 | [1.12.1](extension/docs/LIVE_AUDIT.md) | 修复 Gemini 发送时的重复条目、ChatGPT 新会话识别与定位，以及代码块搜索和导出。 |
 | [1.12.0](extension/docs/UPDATE_REMINDERS.md) | 按实际安装来源提醒可用更新，提供当前浏览器的更新方法，也可延后 24 小时。 |
 | [1.11.2](extension/docs/FUNCTION_AUDIT.md) | 修复重复提问和延迟分配编号时的定位与收藏问题，改进多语言搜索、图片对话性能和小窗口布局。 |
@@ -31,6 +36,19 @@
 
 ## 功能
 
+- **跨对话整理收藏。** 在消息「…」中选择「整理收藏」，添加标题、标签或置顶。回跳地址和离线摘录分别勾选，默认关闭。点扩展图标进入「收藏中心」，按标题、标签、摘录或同一对话筛选。设置页保留 v1 星标备份，收藏中心另提供 v2 备份。
+- **对照两条内容。** 从消息菜单或代码预览固定参考 A，再选择另一条「与 A 对照」。可并排查看、交换两边、查看逐行差异或回到原文。窄屏可切换 A 与 B。
+- **复制新对话上下文。** 多选问答并打开预览。可只保留回复，再填写目标、已确认和待解决的问题。核对预览后自行复制粘贴。
+- **按站控制。** 「高级与数据」可分别停用 ChatGPT 或 Gemini，调整目录和搜索快捷键。总开关优先。
+
+[操作与升级说明](extension/docs/WORKSPACE.md) · [2.1.2 实测记录](extension/docs/RELEASE_2.1.2.md)
+
+- **搜到回复里的第几处。** 保持只看提问，输入关键词仍可搜索回复。用 Enter 和 Shift+Enter 前后定位，或点击搜索框下方的箭头。收藏也可单独筛选。
+- **带走需要的问答。** 在消息右侧点「…」复制本轮、仅复制回复或复制单条。点「多选」勾选问答，或输入 `2,7-9` 添加轮次。预览时可切换「仅回复」，然后复制 Markdown 或导出 Markdown、PDF。
+- **找到代码与表格。** 「内容」按代码、表格、来源、公式和图片分类。可按语言或内容检索，预览片段并跳回原文。表格支持复制为 TSV。
+- **以后接着读。** 在一条消息中选字，点「标注」选择颜色、写批注或复制摘录。默认只在本页保留。点击「读到这里」手动保存位置，在同一对话中点「继续阅读」恢复。
+- 详见[阅读工具使用说明](extension/docs/READING_TOOLS.md)和[1.16.0 验证记录](extension/docs/RELEASE_1.16.0.md)。商店提供的版本可能与本地源码不同。
+
 - **对话时间轴与目录**：按提问与回复定位原消息，悬停预览，搜索关键词及上下文高亮。
 - **收藏与章节**：本地星标、收藏筛选和备份；展开回复的真实标题，直接定位小节。
 - **密集节点精确选择**：在附近消息列表中逐组选择，支持键盘操作。
@@ -43,22 +61,26 @@
 
 ## 界面预览
 
-以下是本地合成对话或模拟扩展状态的 UI 渲染，不是 Microsoft 认证、商店安装或所有真实账号的兼容证明。
+以下截图来自 2.1.1 安装包，示例对话和收藏均为虚构数据。网页内容由测试页面提供。
 
-![Gemini 消息目录演示](extension/docs/gemini-demo-panel.png)
+![长对话中的消息目录](extension/docs/gallery/zh-light-directory.png)
 
 <details>
-<summary>查看多语言设置</summary>
+<summary>查看收藏中心、设置页和工具栏弹窗</summary>
 
-![德语设置](extension/docs/language-settings-de.png)
+![按站点、标签和置顶筛选收藏](extension/docs/gallery/zh-light-library.png)
 
-![法语设置](extension/docs/language-settings-fr.png)
+![深色设置页](extension/docs/gallery/zh-dark-settings.png)
+
+![扩展弹窗](extension/docs/gallery/zh-light-popup.png)
 
 </details>
 
+在 `extension` 目录运行 `python tools/package_preview.py --output output/preview.html`，用浏览器打开生成的文件即可离线体验消息目录。设置与收藏中心展示的是实机截图。
+
 ## 安装源码版本
 
-当前源码版本为 **1.12.1**，最低 Chromium 版本为 **120**。商店版本以对应浏览器实际提供的更新为准。
+当前源码版本为 **2.1.2**，最低 Chromium 版本为 **120**。商店版本以对应浏览器实际提供的更新为准。
 
 从 1.12.0 起，商店版在浏览器确认当前安装可以更新后，才会在消息目录和设置页显示提醒。两家商店分开判断。点击「查看更新方法」可查看安装来源、已安装版本、可用版本和操作步骤。「稍后提醒」仅对这次更新延后 24 小时。解压加载版不显示商店提醒。
 
@@ -71,7 +93,7 @@
 git clone https://github.com/644866730/conversation-timeline-helper.git
 ```
 
-更新前先导出收藏备份，在扩展管理页重新加载后刷新网页。不同扩展 ID 的数据不会自动继承，不要同时启用多个版本。详见 [安装与迁移说明](extension/INSTALL.txt)。
+更新本地解压版时，先备份收藏和旧文件，保留原加载路径，更新原目录后在扩展管理页重新加载并刷新网页。不同扩展 ID 的数据不会自动继承，不要同时启用多个版本。详见 [安装与迁移说明](extension/INSTALL.txt)。
 
 `Alt+Shift+T` 打开目录，`Alt+Shift+F` 搜索，`Alt+Shift+↑/↓` 切换消息；按 `Esc` 可取消定位。快捷键可能与系统或浏览器冲突，可在设置中关闭。
 
@@ -79,7 +101,7 @@ git clone https://github.com/644866730/conversation-timeline-helper.git
 
 内容脚本仅访问上述三个域名，唯一显式 API 权限是 `storage`。
 
-对话标签页在内存中保存已读取的正文、搜索词和阅读锚点。PDF 预览页按用户选择在本地排版所选消息。持久存储保存设置、收藏匹配指纹、收藏时间和更新提醒状态，不保存正文、搜索词或完整会话 URL，不用 `chrome.storage.sync`。指纹不是加密或匿名保证。
+对话标签页在内存中保存已读取的正文、搜索词和阅读锚点。PDF 预览页按用户选择在本地排版所选消息。持久存储保存设置、收藏匹配指纹、收藏时间和更新提醒状态。手动续读保留 90 天。选择保存标注后，本机还会保存选区定位信息、颜色和用户填写的批注。普通星标只保存指纹和时间。用户整理收藏时可添加标题、标签与置顶状态，还能单独选择保留会话地址和离线摘录。删除网站聊天不会清除本机记录。扩展不用 `chrome.storage.sync`。指纹不保证匿名。
 
 扩展不向开发者发送聊天或使用数据，没有遥测、广告分析或远程可执行代码。打开或切换受支持的 ChatGPT 对话时，扩展使用浏览器现有的登录状态，在后台读取同一站点的当前对话网页。请求包含当前会话路径及用于定位的消息标识。扩展在当前标签页内核对会话和分支，按需读取更早的记录。关闭时间轴或切换对话会取消原请求。用户主动保存 Markdown 或 PDF 时，所选消息正文会写入本地文件；导出文件由用户保存、分享和删除。详见 [完整隐私说明](extension/PRIVACY.md)。
 
@@ -97,20 +119,20 @@ git clone https://github.com/644866730/conversation-timeline-helper.git
 │   ├── tests/ / tools/     # 回归测试、样式生成和打包
 │   ├── docs/               # 当前能力、验证边界及历史记录
 │   └── vendor/             # Markdown 解析、样式参考和第三方许可
-└── index*.html / privacy*.html / support*.html / site.css
+└── index*.html / privacy*.html / support*.html / site.css / site.js
                             # GitHub Pages 中英文公开网站
 ```
 
 ## 开发与验证
 
-安装和使用无需 Node.js、Python、后端或额外 API Key。开发测试使用 Node.js 18+ 和 Python 3.9+；浏览器场景另需 Playwright 与 Chromium。
+安装和使用无需 Node.js、Python、后端或额外 API Key。完整开发测试使用 Node.js 18+ 和 Python 3.10+；浏览器场景另需 Playwright 与 Chromium。2.0 的本机跨标签测试另用 OpenSSL 创建仅供临时配置使用的本机测试证书。
 
 ```sh
 cd extension
 npm test
 ```
 
-Node 检查无第三方 npm 依赖，无需 `npm install`。主题维护在 `src/theme.css`，时间轴规则在 `src/shell.css` / `src/extras.css`。修改后运行 `npm run styles`，生成 `src/timeline.css` 与 `src/styles.js`；不要只改生成文件。保留 `vendor/reborn14/` 的来源和许可。
+Node 检查无第三方 npm 依赖，无需 `npm install`。主题维护在 `src/theme.css`，时间轴规则在 `src/shell.css`、`src/extras.css` 和 `src/reading.css`。修改后运行 `npm run styles`，生成 `src/timeline.css` 与 `src/styles.js`；不要只改生成文件。保留 `vendor/reborn14/` 的来源和许可。
 
 ```sh
 python -m pip install -r tests/requirements.txt
@@ -123,7 +145,11 @@ python tests/gemini_browser_test.py
 python tests/i18n_browser_test.py
 python tests/user_text_browser_test.py
 python tests/export_browser_test.py
+python tests/reading_browser_test.py
+python tests/interface_browser_test.py
 ```
+
+2.1.1 的安装包测试见[版本验证记录](extension/docs/RELEASE_2.1.1.md)。以下为旧版实测结果。
 
 1.12.1 的 208 项 Node 检查均通过。在已登录的 ChatGPT 和 Gemini 上共验证 98 次消息跳转，另检查了章节、搜索、收藏和导出。详见[双平台实测记录](extension/docs/LIVE_AUDIT.md)和[更新提醒说明](extension/docs/UPDATE_REMINDERS.md)。
 
@@ -135,10 +161,10 @@ v1.8.0 验证基线共 **300 项自动检查通过**：116 项 Node 检查、66 
 
 ```sh
 # 商店上传包：manifest.json 在 ZIP 根目录，仅运行与许可文件
-python tools/package_store.py --output ../dist/Conversation-Timeline-v1.12.1-store-upload.zip
+python tools/package_store.py --output ../dist/Conversation-Timeline-v2.1.2-store-upload.zip
 
 # 完整工程包：含源码、测试、演示与开发文档
-python tools/package.py --output ../dist/Conversation-Timeline-v1.12.1-source.zip
+python tools/package.py --include-site --output ../dist/Conversation-Timeline-v2.1.2-source.zip
 ```
 
 不要把整个仓库 ZIP 或带顶层目录的源码包作为商店上传包。网站页面和内置隐私披露应保持一致；商店分发、审核与更新由对应平台处理。

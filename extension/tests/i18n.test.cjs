@@ -52,6 +52,21 @@ test('interpolation is literal text and does not recurse into inserted values',(
   assert.equal(I.t('第 {current} / {total} 条 · 已加载',{current:0,total:12},'en'),'0 / 12 · Loaded');
   assert.equal(I.t('提问 {number}',{},'en'),'Prompt {number}');
 });
+test('message, selection and library counts use the correct singular catalog',()=>{
+  const context={};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../src/i18n.js'),'utf8'),context);
+  const local=context.GTNextI18n;
+  assert.equal(local.t('{count} 条',{count:1},'en'),'1 message');
+  assert.equal(local.t('{count} 处',{count:1},'es'),'1 coincidencia');
+  assert.equal(local.t('预览 {count} 轮',{count:1},'de'),'1 Dialog ansehen');
+  assert.equal(local.t('预览 {count} 轮',{count:2},'de'),'2 Dialoge ansehen');
+  assert.equal(local.t('其中 {count} 轮在当前筛选外',{count:1},'fr'),'1 échange hors filtre');
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../popup/i18n.js'),'utf8'),context);
+  assert.equal(local.t('{count} 条',{count:1},'en'),'1 item');
+  assert.equal(local.t('{count} 条',{count:10},'en'),'10 items');
+  const unsafe=Object.defineProperty({},'count',{get(){throw Error('Getter must not run');}});
+  assert.equal(local.t('{count} 条',unsafe,'de'),'{count} Einträge');
+});
 test('missing keys use Chinese catalog before the original literal key',()=>{
   I.register({'zh-CN':{'__test_missing_locale':'中文回退'}});
   assert.equal(I.t('__test_missing_locale',{},'de'),'中文回退');

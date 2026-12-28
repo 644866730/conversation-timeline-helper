@@ -44,7 +44,7 @@ def main():
         # This suite asserts indexing/order for BOTH roles; v1.8.2 defaults to prompts.
         page.evaluate("chrome.storage.local.set({'gtn:setting:includeAssistant':true,'gtn:setting:autoLoadHistory':true,'gtn:setting:scrollFallback':true})")
         page.evaluate('''()=>{globalThis.networkCalls=0;globalThis.scrollCalls=0;globalThis.fetch=()=>{networkCalls++;throw Error('Network must not be used');};const native=Element.prototype.scrollTo;Element.prototype.scrollTo=function(...args){scrollCalls++;return native.apply(this,args);};const win=window.scrollTo;window.scrollTo=(...args)=>{scrollCalls++;return win(...args);};globalThis.__testLocation={href:'https://chatgpt.com/c/passive'};}''')
-        for f in ['src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','src/styles.js']:page.add_script_tag(content=read(f))
+        for f in ['src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','vendor/marked/marked.umd.js','src/reading-core.js','src/reading-dom.js','src/annotations.js','src/workspace-core.js','src/workspace.js','src/reading-tools.js','src/styles.js']:page.add_script_tag(content=read(f))
         source='((location)=>{'+read('src/content.js')+'})(globalThis.__testLocation);';page.add_script_tag(content=source)
         host=page.locator('#gpt-timeline-next-root');nodes=host.locator('.marker');expect.set_options(timeout=3500)
         def send(kind='GTN_STATUS'):return page.evaluate('(t)=>GTNTest.send(t)',kind)
@@ -158,11 +158,11 @@ def main():
         # Settings use the same local mocked status as the running controller.
         pop=context.new_page();pop.on('pageerror',lambda e:errors.append(str(e)))
         icon=base64.b64encode((ROOT/'icons/icon48.png').read_bytes()).decode()
-        pop.set_viewport_size({'width':400,'height':592});pop.set_content(clean_html('popup/popup.html').replace('../icons/icon48.png','data:image/png;base64,'+icon));pop.add_style_tag(content=read('src/theme.css'));pop.add_style_tag(content=read('popup/popup.css'))
+        pop.set_viewport_size({'width':400,'height':488});pop.set_content(clean_html('popup/popup.html').replace('../icons/icon48.png','data:image/png;base64,'+icon));pop.add_style_tag(content=read('src/theme.css'));pop.add_style_tag(content=read('popup/popup.css'))
         for f in ['tests/browser-mock.js','src/i18n.js','popup/i18n.js','src/core.js']:pop.add_script_tag(content=read(f))
         pop.evaluate('(s)=>GTNTest.popupStatus=s',send());pop.add_script_tag(content=read('popup/popup.js'))
         def clean_settings():
-            expect(pop.locator('#coverage')).to_have_text('随页更新')
+            expect(pop.locator('#status-dot')).to_have_attribute('title','随页更新')
             assert pop.locator('#autoLoadHistory,#scrollFallback,#load-history,#scroll-history,#cancel-history').count()==0
             assert pop.evaluate('document.body.scrollWidth')==400
             assert pop.locator('#showPreview').bounding_box()['y']+19<=pop.locator('main').bounding_box()['y']+pop.locator('main').bounding_box()['height']

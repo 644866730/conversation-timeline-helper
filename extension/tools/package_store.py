@@ -20,6 +20,8 @@ def build(root:Path,target:Path)->dict:
     if not 0<len(m.get('description',''))<=132: raise ValueError('Description must contain 1–132 characters')
     assets=list(m.get('icons',{}).values())+list(m.get('action',{}).get('default_icon',{}).values())
     assets += [m['action']['default_popup'],m['options_ui']['page'],m['background']['service_worker'],'print/open.js','print/index.html','src/update-core.js']
+    assets += ['popup/library.html','popup/library.css','popup/library.js','src/background.js',
+               'src/worker-v2.js','src/workspace.js','src/workspace-core.js']
     for c in m['content_scripts']:assets+=c.get('js',[])+c.get('css',[])
     names=set(FIXED)
     for directory,extensions in TREES.items():

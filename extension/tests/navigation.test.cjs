@@ -117,6 +117,7 @@ function measurementNavigation({moveWhileWaiting=false,cancelAfterRequest=false,
   GTNextAdapter:{scrollBounds:()=>bounds,scrollTop:()=>y,viewportTop:()=>0,isDocumentScroller:()=>false,
    findScrollParent:()=>root,findConversationScroller:()=>root},
   location:{origin,pathname:route},document:{hidden:false},crypto:require('node:crypto').webcrypto,
+  requestAnimationFrame:fn=>setTimeout(()=>fn(Date.now()),16),cancelAnimationFrame:clearTimeout,
   AbortController,performance:{now:()=>Date.now()},setTimeout,clearTimeout};
  vm.runInNewContext(source('navigation.js'),sandbox);
  const navigator=sandbox.GTNextNavigation.create({items,enabled:()=>true,route:()=>route,platform:()=> 'chatgpt',scan(){}});
@@ -150,7 +151,7 @@ test('an observed gesture or a still offscreen target never authorizes a second 
 });
 function mountedNavigation({smooth=false,afterWrite=()=>{},top=1000,max=10000,alias=false,paged=false,snap=false,motion=snap,virtual=false}={}) {
  let y=0,navigator;const writes=[],listeners=new Map();
- const root={isConnected:true,clientHeight:800,scrollHeight:max+800,
+ const root={isConnected:true,clientHeight:800,scrollHeight:max+800,contains:n=>n===item.target,
   matches:s=>virtual&&s==='.thread-scroll-container',querySelector:s=>virtual&&s==='[data-virtualized-turn]'?{}:null,scrollTo(value){
   y=value.top;writes.push({...value});afterWrite({move:delta=>y+=delta,gesture,root,shift:delta=>{top+=delta;root.scrollHeight+=delta;}});
  }};
@@ -258,6 +259,52 @@ test('lazy content resizing above the target gets a bounded correction before su
  const h=mountedNavigation({afterWrite:({shift})=>{if(once){once=false;setTimeout(()=>shift(320),10);}}});
  const r=await h.navigator.jump('m-1');assert.equal(r.ok,true);
  assert.equal(h.y,1236);assert.equal(h.writes.length,2);h.navigator.destroy();
+});
+// Observed in a real ChatGPT thread. A 320 px collapse clamps the viewport
+// by 268 px, then anchoring restores only 216 px when the rows expand.
+function clampedHistory({virtual=true,interrupt='',regrowAt=40,nearMiss=0}={}) {
+ let first=true;
+ return mountedNavigation({virtual,max:1345,top:1305,afterWrite:({root,move,shift,gesture})=>{
+  if(!first)return;
+  first=false;
+  setTimeout(()=>{
+   shift(-216);root.scrollHeight-=104;move(-268+nearMiss);
+  },5);
+  setTimeout(()=>{
+   shift(216);root.scrollHeight+=104;move(216);
+   if(interrupt==='external')move(-121);
+   else if(interrupt)gesture(interrupt);
+  },regrowAt);
+ }});
+}
+test('virtual history restores the exact offset after a short-lived native clamp',async()=>{
+ for(const regrowAt of [48,115]){
+  const h=clampedHistory({regrowAt});
+  const result=await h.navigator.jump('m-1',{offset:12});
+  assert.equal(result.ok,true);
+  assert.equal(h.y,1293);
+  assert.deepEqual(h.writes.map(w=>w.top),[1293,1293]);
+  h.navigator.destroy();
+ }
+});
+test('a viewport shift without proof of a native virtual clamp is never overwritten',async()=>{
+ for(const config of [{virtual:false},{nearMiss:-12},{interrupt:'external'}]){
+  const h=clampedHistory(config);
+  const result=await h.navigator.jump('m-1',{offset:12});
+  assert.equal(result.reason,'cancelled');
+  assert.equal(h.writes.length,1);
+  h.navigator.destroy();
+ }
+});
+test('wheel, pointer and reading keys can interrupt a pending virtual clamp correction',async()=>{
+ for(const interrupt of ['wheel','pointerdown','keydown','touchmove']){
+  const h=clampedHistory({interrupt,regrowAt:105});
+  const result=await h.navigator.jump('m-1',{offset:12});
+  assert.equal(result.reason,'cancelled',interrupt);
+  assert.equal(h.writes.length,1);
+  assert.equal(h.y,1241);
+  h.navigator.destroy();
+ }
 });
 test('layout churn cannot report a neighbouring viewport as a successful jump',async()=>{
  const h=mountedNavigation({afterWrite:({shift})=>setTimeout(()=>shift(160),10)});

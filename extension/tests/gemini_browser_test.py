@@ -91,7 +91,7 @@ class Harness:
         self.page.add_style_tag(content=CSS)
         self.page.add_script_tag(content=FIXTURE)
         self.page.evaluate('([count,thread])=>GF.render(count,thread)', [count, thread])
-        for name in ['tests/browser-mock.js', 'src/i18n.js','src/core.js', 'src/loaded-index.js', 'src/adapter.js', 'src/navigation-core.js', 'src/navigation.js', 'src/preview-guard.js', 'src/styles.js']:
+        for name in ['tests/browser-mock.js', 'src/i18n.js','src/core.js', 'src/loaded-index.js', 'src/adapter.js', 'src/navigation-core.js', 'src/navigation.js', 'src/preview-guard.js', 'vendor/marked/marked.umd.js','src/reading-core.js','src/reading-dom.js','src/annotations.js','src/workspace-core.js','src/workspace.js','src/reading-tools.js','src/styles.js']:
             self.page.add_script_tag(content=read(name))
         self.page.evaluate("globalThis.__geminiLocation={href:'https://gemini.google.com/app/'+GF.thread};chrome.storage.local.set({'gtn:setting:includeAssistant':true,'gtn:setting:smoothScroll':false})")
         self.source = '((location)=>{\n' + read('src/content.js') + '\n})(globalThis.__geminiLocation);'

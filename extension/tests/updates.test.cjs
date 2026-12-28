@@ -86,12 +86,12 @@ function worker({id=CHROME,version=installed,result=absent,local={},session={},c
   };
   const chrome = {runtime,storage:{session:area(session,'Session'),local:area(local,'Local')},
     tabs:{create:async tab=>state.tabs.push(structuredClone(tab))}};
-  const context = vm.createContext({chrome,Date:{now:()=>state.now},importScripts:(...files)=>files.forEach(run)});
+  const context = vm.createContext({chrome,URL,Date:{now:()=>state.now},importScripts:(...files)=>files.forEach(run)});
   function run(file) {
     const name = path.resolve(__dirname,'../src',file);
     vm.runInContext(fs.readFileSync(name,'utf8'),context,{filename:name});
   }
-  run('background.js');
+  run(path.basename(require('../manifest.json').background.service_worker));
   state.message = (message,sender={id}) => new Promise(resolve => {
     let claimed = false;
     for (const fn of runtime.onMessage.listeners) {
@@ -123,7 +123,8 @@ test('unknown and unpacked installations never request an update or register a r
   w.download('9');
   assert.equal(await w.status(),undefined);
   assert.equal(w.checks,0);
-  assert.equal(w.runtime.onMessage.listeners.length,1); // PDF is still available.
+  assert.equal(w.runtime.onMessage.listeners.length,2); // PDF and the bookmark library only.
+  assert.equal(w.runtime.onUpdateAvailable.listeners.length,0);
   assert.deepEqual(w.local,{});
 });
 
@@ -246,5 +247,26 @@ test('PDF routing still validates the tab, origin and ticket alongside the updat
   assert.equal(await w.message(message,{...sender,url:'https://example.org/'}),undefined);
   assert.deepEqual(await w.message(message,sender),{ok:true});
   assert.deepEqual(w.tabs,[{url:'chrome-extension://'+CHROME+'/print/index.html#12/'+ticket,openerTabId:12,windowId:3}]);
+  assert.equal(w.checks,0);
+});
+
+test('bookmark library routing is scoped to the top frame of supported conversations', async () => {
+  const w = worker({id:'dev-id'}), C = require('../src/core.js');
+  const url = 'https://chatgpt.com/c/abc?secret=hidden#test';
+  const sender = {id:'dev-id',tab:{id:17,windowId:7},url,frameId:0};
+  const key = C.starKey(C.scopeFromURL(url),'item'), stamp = C.hash('v1');
+  const msg = {type:'GTN_OPEN_LIBRARY',key,stamp};
+  for (const change of [{id:EDGE},{frameId:1},{tab:{}},{tab:{id:17,incognito:true}},{url:'https://chatgpt.com/c/other'},{url:'https://unsupported.test'}]) {
+    assert.equal(await w.message(msg,{...sender,...change}),undefined);
+  }
+  assert.equal(await w.message({...msg,stamp:'arbitrary'},sender),undefined);
+  assert.equal(await w.message({...msg,key:key+'?bad'},sender),undefined);
+  assert.equal(w.tabs.length,0);
+  assert.equal((await w.message(msg,sender)).ok,true);
+  assert.deepEqual(w.tabs[0],{url:'chrome-extension://dev-id/popup/library.html#edit/17/'+key+'/'+stamp,openerTabId:17,windowId:7});
+  assert.equal((await w.message({type:msg.type},sender)).ok,true);
+  assert.deepEqual(w.tabs[1],{url:'chrome-extension://dev-id/popup/library.html',openerTabId:17,windowId:7});
+  assert.equal((await w.message({type:msg.type},{...sender,tab:{id:20}})).ok,true);
+  assert.deepEqual(w.tabs[2],{url:'chrome-extension://dev-id/popup/library.html',openerTabId:20});
   assert.equal(w.checks,0);
 });

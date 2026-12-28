@@ -1,0 +1,5 @@
+/* Paint only ranges registered by this extension, without changing page markup. */
+::highlight(gtn-ct-hit) { background-color: #ffce51; color: #242012; }
+::highlight(gtn-ct-gold) { background-color: rgba(253, 194, 27, .38); text-decoration: underline #ba8714; }
+::highlight(gtn-ct-green) { background-color: rgba(36, 185, 132, .31); text-decoration: underline #239865; }
+::highlight(gtn-ct-red) { background-color: rgba(252, 100, 100, .29); text-decoration: underline #d65656; }

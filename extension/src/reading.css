@@ -1,0 +1,177 @@
+/* The first three tabs switch views. Multi-select is an independent action. */
+.reading-tabs { display:flex; align-items:stretch; gap:9px; padding:0 var(--gutter) 11px }
+.reading-modes { display:flex; flex:1; min-width:0; gap:2px; padding:3px; border-radius:12px; background:var(--segment) }
+.reading-tab {
+  min-width:0; flex:1 1 0; padding:5px 4px; color:var(--muted);
+  font-size:12.5px; font-weight:550; line-height:1.5; border-radius:9px;
+  overflow-wrap:anywhere; transition:background .16s, color .16s;
+}
+.reading-modes .reading-tab[aria-pressed=true] { background:var(--selected); color:var(--ink); box-shadow:var(--seg-shadow); font-weight:600 }
+.reading-tab:hover { color:var(--ink) }
+.reading-tab.pick-mode {
+  flex:0 1 auto; padding:5px 10px; min-width:50px; max-width:32%; background:var(--tint);
+  color:var(--accent); border-radius:12px; font-weight:550;
+}
+.pick-mode[aria-pressed=true],.reading-btn[aria-pressed=true] { color:var(--on-action); background:var(--action) }
+.pick-mode>svg { display:none }
+.pick-count { display:inline-block; margin-left:4px; padding-inline:5px; border-radius:8px; background:var(--bg); color:var(--accent); font-size:11px }
+.reading-extra { padding:8px var(--gutter); border-bottom:1px solid var(--separator) }
+.reading-line,.asset-tabs,.reading-sheet-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+.reading-line+.reading-line { margin-top:7px }
+.reading-hint,.reading-warning { font:400 13px/1.55 var(--font); overflow-wrap:anywhere; color:var(--muted) }
+.reading-warning,.reading-btn.danger,.reading-link.reading-warning { color:var(--danger) }
+.reading-link,.reading-btn,.reading-menu-btn {
+  color:var(--accent); font-size:12px; line-height:1.5; border-radius:999px;
+  padding:7px 11px; display:inline-flex; align-items:center; justify-content:center;
+  gap:4px; overflow-wrap:anywhere; min-width:0; transition:background-color .15s, color .15s;
+}
+.reading-btn { color:var(--ink); background:var(--surface); font-weight:500 }
+.reading-btn.primary,.reading-btn[aria-pressed=true] { background:var(--action); color:var(--on-action) }
+.reading-btn:not(:disabled):hover,.reading-card-link:hover,.reading-link:hover,.reading-menu-btn:not(:disabled):hover { background:var(--hover); color:var(--accent) }
+.reading-btn:is(.primary,[aria-pressed=true]):not(:disabled):hover { background:var(--action-hover); color:var(--on-action) }
+.reading-link { padding:4px 6px; font-size:12px; font-weight:500 }
+.reading-btn svg { width:14px; height:14px }
+.reading-menu-btn {
+  width:100%; padding:15px 16px; gap:13px; font-size:14px; display:flex; text-align:left;
+  justify-content:flex-start; border-radius:0; color:var(--ink); background:var(--bg);
+}
+.reading-menu-btn svg { color:var(--accent); width:19px; height:19px }
+.reading-menu-btn+.reading-menu-btn { box-shadow:inset 0 1px var(--separator) }
+.reading-menu-btn:not(.reading-menu-btn+.reading-menu-btn) { border-radius:17px 17px 0 0; margin-top:12px }
+.reading-menu-btn:not(:has(+.reading-menu-btn)) { border-bottom-left-radius:17px; border-bottom-right-radius:17px }
+.reading-menu-btn+.reading-hint { margin:15px 5px 6px }
+.hit-nav .icon-button,.reading-actions .icon-button,.export-actions .icon-button { width:28px; height:28px; color:var(--muted); border-radius:999px }
+.hit-nav .icon-button svg,.reading-actions .icon-button svg,.export-actions .icon-button svg { width:16px; height:16px }
+.hit-nav { display:flex; align-items:center; flex:none; gap:1px }
+.hit-nav .icon-button { width:26px; height:26px }
+.hit-nav .icon-button:hover { background:var(--hover); color:var(--accent) }
+.hit-nav .hit-count { margin-right:4px; white-space:nowrap; font-size:12px }
+@media(max-width:350px) {
+  .search-wrap:has(.hit-nav:not([hidden])) { gap:3px; padding-inline:8px }
+  .search-wrap:has(.hit-nav:not([hidden]))>svg { display:none }
+  .hit-nav .icon-button { width:24px }
+}
+.hit-count { font-size:12px; font-variant-numeric:tabular-nums; margin-left:auto; color:var(--accent); font-weight:600 }
+.row-count { color:var(--accent); font-weight:600; padding:1px 5px; border-radius:8px; background:var(--tint); margin-left:auto }
+.row-question { display:block; color:var(--muted); text-align:left; margin:0 0 10px 13px; font-size:12px; max-width:calc(100% - 15px); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-left:2px solid var(--mint); padding:1px 0 1px 7px }
+.row-question:hover { color:var(--accent); text-decoration:underline }
+.forward-reading svg { transform:scaleX(-1) }
+.reading-actions .mark-reading,.export-actions [data-action=review-export] { width:auto; display:inline-flex; gap:4px; align-items:center; font-size:12px; padding:4px 6px; max-width:100%; overflow-wrap:anywhere; color:var(--accent) }
+.selection-summary [data-action=clear-picks] { flex:none; width:28px; height:28px }
+.outside-picks { margin-top:4px; color:var(--info) }
+.preview-toggle { margin:0 0 10px 2px }
+.asset-controls .reading-hint { margin:7px 3px 0 }
+:host(:not(:lang(zh))) .mark-reading span,:host(:not(:lang(zh))) [data-action=review-export] span { display:none }
+@media(max-width:350px) { .mark-reading span,[data-action=review-export] span { display:none } }
+.reading-check { display:inline-flex; gap:6px; align-items:center; font-size:12px; line-height:1.5; color:var(--ink); cursor:pointer }
+.round-check,.reading-check input { appearance:auto; width:16px; height:16px; accent-color:var(--action); margin:0; flex:none; cursor:pointer }
+.round-check { margin:16px 0 0 10px }
+.range-field,.asset-search,.reading-note,.reading-copy {
+  display:block; border:1px solid var(--separator); background:var(--bg); color:var(--ink);
+  font:400 13px/1.55 var(--font); padding:9px 11px; border-radius:12px; min-width:0; width:100%; resize:vertical;
+}
+.range-action svg { display:none }
+.range-field { min-width:82px; flex:1; padding:5px 8px; font-size:12px }
+.range-field::placeholder,.reading-note::placeholder,.asset-search::placeholder { color:var(--muted) }
+.selection-summary .primary { margin-left:auto }
+.panel:is([data-reading-view=assets],[data-reading-view=notes])>:is(.search-wrap,.filter-row,.reading-extra,.nearby-bar,.message-list,.panel-footer) { display:none }
+.panel>.reading-page { flex:1 1 0; min-height:120px; overflow:auto; background:var(--canvas); border-top:1px solid var(--separator); padding:0 14px 14px; scrollbar-width:thin; overscroll-behavior:contain }
+.asset-controls { padding:14px 0; position:sticky; top:0; z-index:1; background:var(--canvas) }
+.asset-tabs { margin-bottom:11px }
+.asset-tabs .reading-btn { font-size:12px; padding:6px 9px; background:var(--bg); box-shadow:var(--soft-shadow) }
+.asset-tabs .reading-btn[aria-pressed=true] { color:var(--on-action); background:var(--action) }
+.asset-count { opacity:.88; font-variant-numeric:tabular-nums }
+.reading-card,.annotation-card,.reading-context,.preview-entry {
+  background:var(--bg); box-shadow:var(--soft-shadow); border-radius:16px;
+  padding:15px; margin:0 0 11px; overflow-wrap:anywhere;
+}
+.reading-card { display:flex; align-items:center; gap:5px; padding:8px }
+.reading-card-link { display:flex; flex:1 1 0; min-width:0; flex-direction:column; align-items:stretch; gap:6px; text-align:left; padding:8px; border-radius:10px; overflow-wrap:anywhere }
+.asset-actions { display:flex; flex-direction:column; align-items:flex-end; flex-shrink:0; max-width:35% }
+.asset-actions .reading-link { max-width:100% }
+.asset-actions .reading-link+.reading-link { color:var(--muted) }
+.reading-kicker { color:var(--muted); font-size:12px; font-weight:550 }
+.asset-label,.annotation-excerpt { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; font-size:14px; line-height:1.6 }
+.asset-label { font:12.5px/1.6 var(--mono) }
+.note-start { padding:15px 0 12px }
+.note-position .reading-btn { background:var(--bg); color:var(--accent); box-shadow:var(--soft-shadow) }
+.review-context { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.review-context .handoff-action { margin:0 }
+.review-context .reading-warning { flex-basis:100% }
+.reading-context p { margin:4px 0 12px; font-size:13px }
+.reading-context p:last-child { margin-bottom:0 }
+.reading-context .reading-hint { margin-top:6px }
+.reading-page>.reading-context { margin-top:14px }
+.panel.has-reading-sheet>:not(.reading-sheet) { display:none!important }
+.panel>.reading-sheet { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden }
+.reading-head { display:flex; align-items:center; gap:11px; padding:16px var(--gutter); font-size:18px; letter-spacing:-.03em; border-bottom:1px solid var(--separator); overflow-wrap:anywhere }
+.reading-head .icon-button { background:var(--surface); color:var(--accent) }
+.reading-head strong { font-weight:650 }
+.reading-sheet-body { flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; background:var(--canvas); padding:var(--gutter) }
+.reading-sheet-body>.reading-line { margin-bottom:12px }
+.reading-sheet-actions { padding:13px 16px; justify-content:flex-end; border-top:1px solid var(--separator) }
+.reading-sheet-actions:empty { display:none }
+.reading-copy { height:320px; user-select:text }
+.preview-entry pre { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; font:12.5px/1.65 var(--mono); user-select:text }
+.preview-entry { content-visibility:auto; contain-intrinsic-size:auto 130px }
+.annotation-trigger { position:fixed; pointer-events:auto; color:var(--on-action); background:var(--action); padding:8px 15px; border-radius:999px; box-shadow:var(--shadow); font-size:13px; font-weight:550; z-index:4 }
+.annotation-trigger:hover { background:var(--action-hover) }
+.annotation-quote,.annotation-card { border-left:4px solid var(--tag) }
+[data-color=gold] { --tag:#ffad16 }
+[data-color=red] { --tag:#ff6058 }
+[data-color=green] { --tag:#2abb64 }
+.annotation-quote { background:var(--bg); padding:14px; margin:0 0 14px; border-radius:12px; overflow:auto; max-height:160px; overflow-wrap:anywhere; white-space:pre-wrap }
+.annotation-colors .reading-btn { border:1px solid transparent; background:var(--bg); color:var(--ink) }
+.annotation-colors .reading-btn::before { content:""; width:11px; height:11px; background:var(--tag); border-radius:50%; margin-right:3px }
+.annotation-colors .reading-btn[aria-pressed=true] { border-color:var(--tag); box-shadow:0 0 0 1px var(--tag) }
+.reading-note { min-height:110px; margin-bottom:12px }
+.reading-note:focus-visible,.reading-copy:focus-visible { outline:2px solid var(--ring); outline-offset:2px }
+.annotation-card .reading-card-link { width:100%; padding:4px }
+.annotation-card .reading-line { margin-top:7px }
+.annotation-note { color:var(--accent); font-size:13px; white-space:pre-wrap; border-top:1px solid var(--separator); padding-top:7px }
+.reading-flash { position:fixed; outline:3px solid var(--mint); pointer-events:none; border-radius:7px; z-index:-1 }
+
+@media(max-width:600px),(max-height:730px) {
+  .reading-tabs { padding-bottom:8px; gap:6px }
+  .reading-tab { padding:5px 3px; font-size:11.5px }
+  .reading-tab.pick-mode { padding-inline:7px }
+  .reading-extra { padding:6px 10px }
+  .reading-line,.asset-tabs,.reading-sheet-actions { gap:4px }
+  .reading-btn { font-size:11.5px; padding:6px 8px }
+  .reading-sheet-body { padding:11px }
+  .reading-head { font-size:16px; padding-block:11px }
+}
+@media(max-width:390px) {
+  .reading-tab { font-size:11px }
+  .reading-tab.pick-mode { flex-shrink:0; min-width:39px; padding-inline:7px }
+  .range-action { width:30px; height:30px; padding:0 }
+  .range-action span { display:none }
+  .range-action svg { display:block; width:16px; height:16px; stroke-width:2 }
+  .range-action[data-action=add-range] { background:var(--tint); color:var(--accent) }
+  :host(:not(:lang(zh))) .selection-summary>.reading-hint { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .reading-line+.reading-line { margin-top:5px }
+  :host(:lang(de)) .reading-tab:first-child,:host(:lang(ja)) .reading-tab:first-child { flex-grow:1.4 }
+  :host(:lang(de)) .reading-modes .reading-tab { padding-inline:1px }
+  .reading-modes { gap:1px }
+  .round-check { margin-left:5px }
+  .reading-page { padding-inline:9px }
+  .asset-controls { position:static }
+  .asset-tabs .reading-btn { padding:5px 7px }
+}
+@media(max-width:350px) {
+  .reading-tabs { gap:5px }
+  .reading-tab.pick-mode { flex:0 0 32px; min-width:32px; width:32px; padding:4px 2px; position:relative }
+  .pick-mode>svg { display:block; width:18px; height:18px; margin:auto }
+  .pick-mode .pick-label { display:none }
+  .pick-mode .pick-count { position:absolute; top:-5px; right:-4px; padding-inline:4px; line-height:1.45; box-shadow:var(--soft-shadow) }
+  .reading-modes .reading-tab { flex:1 1 auto; padding-inline:2px }
+  :host(:lang(de)) .reading-tab:first-child,:host(:lang(ja)) .reading-tab:first-child { flex-grow:1 }
+}
+@media(max-height:500px) {
+  .panel>.reading-sheet { min-height:230px }
+  .reading-head,.reading-sheet-actions { padding:7px 10px }
+  .asset-controls { position:static }
+}
+@media(forced-colors:active) {
+  .reading-tab[aria-pressed=true],.reading-btn[aria-pressed=true] { outline:2px solid Highlight; outline-offset:-2px }
+}

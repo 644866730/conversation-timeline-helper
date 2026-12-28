@@ -71,7 +71,7 @@ class Harness:
         if platform != 'gemini':
             self.page.evaluate("GTNFixture.setLayout('modern',4,'i18n-thread')")
         self.source = '((location)=>{\n' + read('src/content.js') + '\n})(globalThis.__testLocation);'
-        for name in ['src/i18n.js', 'src/core.js', 'src/loaded-index.js', 'src/adapter.js', 'src/navigation-core.js', 'src/navigation.js', 'src/preview-guard.js', 'src/styles.js']:
+        for name in ['src/i18n.js', 'src/core.js', 'src/loaded-index.js', 'src/adapter.js', 'src/navigation-core.js', 'src/navigation.js', 'src/preview-guard.js', 'vendor/marked/marked.umd.js','src/reading-core.js','src/reading-dom.js','src/annotations.js','src/workspace-core.js','src/workspace.js','src/reading-tools.js','src/styles.js']:
             self.page.add_script_tag(content=read(name))
         self.page.evaluate('(platform)=>globalThis.__testLocation={href:platform==="gemini"?"https://gemini.google.com/app/i18n-thread":"https://chatgpt.com/c/i18n-thread"}', platform)
         self.page.add_script_tag(content=self.source)
@@ -80,7 +80,7 @@ class Harness:
         expect(self.ui.locator('.message-row')).to_have_count(12 if platform == 'gemini' else 8)
         self.original_body = self.page.locator('#chat-history' if platform == 'gemini' else '#messages').inner_text()
         self.popup = self.new_page('popup')
-        self.popup.set_viewport_size({'width': 400, 'height': 592})
+        self.popup.set_viewport_size({'width': 400, 'height': 488})
         self.popup.set_content(html('popup/popup.html'))
         self.popup.add_script_tag(content=STORAGE_MOCK)
         self.popup.add_style_tag(content=read('src/theme.css'))
@@ -256,6 +256,13 @@ def main():
                         panel=h.ui.locator('.panel')
                         assert panel.evaluate('n=>n.scrollWidth<=n.clientWidth+1'), (width,height,language)
                         assert h.ui.locator('.message-list').evaluate('n=>n.clientHeight>=90')
+                        if width <= 320:
+                            # A broken word fits its container but makes a tab hard to read.
+                            broken = panel.evaluate("""p=>[...p.querySelectorAll('.reading-modes button,.title')].filter(el=>{
+                              const r=document.createRange(); r.selectNodeContents(el);
+                              return r.getBoundingClientRect().height>parseFloat(getComputedStyle(el).lineHeight)*1.2;
+                            }).map(el=>el.textContent)""")
+                            assert not broken, (width,language,broken)
                         export=h.ui.locator('[data-action=export-markdown]')
                         export.scroll_into_view_if_needed()
                         expect(export).to_be_in_viewport()
@@ -268,15 +275,16 @@ def main():
                 for language in LANGUAGES:
                     h.set_language(language)
                     expect(h.popup.locator('#tab-general')).to_have_text(h.translate(h.popup, '常用设置', language))
-                    expect(h.popup.locator('#coverage')).to_have_text(h.translate(h.popup, '未连接' if unsupported else '随页更新', language))
+                    expect(h.popup.locator('#status-dot')).to_have_attribute('title', h.translate(h.popup, '未连接' if unsupported else '随页更新', language))
                     assert h.popup.evaluate('document.body.scrollWidth') == 400
                     main = h.popup.locator('main').bounding_box()
                     for selector in ['#language', '#includeAssistant', '#theme', '#side', '#showPreview']:
                         box = h.popup.locator(selector).bounding_box()
                         assert box and box['y'] >= main['y'] - 1 and box['y'] + box['height'] <= main['y'] + main['height'] + 1, (language, unsupported, selector, box, main)
+                    assert h.popup.locator('#open-library span').evaluate('n=>n.clientHeight<=parseFloat(getComputedStyle(n).lineHeight)+1'), language
                     assert h.popup.locator('.header').evaluate('node=>node.scrollWidth<=node.clientWidth+1'), (language, unsupported)
                     assert h.popup.locator('.status-actions').evaluate('node=>node.scrollWidth<=node.clientWidth+1'), (language, unsupported)
-        run('All eight languages keep common settings within the native 400x592 popup when connected or disconnected', popup_layout)
+        run('All eight languages keep common settings within the native 400x488 popup when connected or disconnected', popup_layout)
 
         def accessible(h):
             h.set_language('zh-CN')

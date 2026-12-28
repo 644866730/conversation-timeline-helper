@@ -84,7 +84,8 @@
   async function ready() {
     await Promise.all([...document.images].map(img => img.decode().catch(() => {})));
     await document.fonts.ready;
-    status.textContent = t('在打印窗口中选择“另存为 PDF”。');
+    status.textContent = '';
+    button.title = t('在打印窗口中选择“另存为 PDF”。');
     if (externalImages.length) {
       imageButton.hidden = false;
       imageButton.textContent = t('从原网址加载图片（{count}）',{count:externalImages.length});
@@ -127,6 +128,7 @@
     if (packet.meta) {
       const meta = packet.meta; expected = meta.count;
       language = GTNextI18n.resolve(meta.language); document.documentElement.lang = language;
+      if (meta.theme === 'light' || meta.theme === 'dark') document.documentElement.dataset.theme = meta.theme;
       document.title = meta.filename; button.textContent = t('保存为 PDF'); status.textContent = t('正在准备 PDF…');
       document.getElementById('title').textContent = meta.title;
       document.getElementById('scope').textContent = meta.summary;

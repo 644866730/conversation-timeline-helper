@@ -102,6 +102,22 @@
     }
     return matched;
   }
+  // Some final answers are an indexed content reference until their row is
+  // rendered. Use only the matching answer's plain Markdown representation.
+  // Never interpret the renderer program, constants or unrelated references.
+  function answerBody(entry, refs) {
+    const raw = value(entry,'content'), text = reader.body(raw,true);
+    if (text || typeof raw !== 'string' || !Array.isArray(refs) ||
+        !['final_answer','final'].includes(value(entry,'phase'))) return text;
+    const match = /^\s*::chatgpt-content-reference\{index="(\d{1,6})"\s+source_message_id="([\w-]{1,256})"\}\s*$/.exec(raw);
+    if (!match || (match[2] !== value(entry,'messageId') && match[2] !== value(entry,'latestMessageId'))) return '';
+    const ref = value(refs,Number(match[1]));
+    if (value(ref,'type') !== 'dil' || value(ref,'source_message_id') !== match[2] ||
+        value(ref,'source_message_status') !== 'finished_successfully') return '';
+    const model = value(ref,'model_dil_v2'), markdown = value(model,'fallbackMarkdown');
+    if (typeof markdown !== 'string' || value(model,'fallbackMarkdownVersion') !== 1) return '';
+    return reader.citations(reader.body(markdown,true),value(ref,'source_content_references'));
+  }
   function project(rows) {
     const messages = [];
     function append(role, turnKey, messageIds, text, parts) {
@@ -128,9 +144,9 @@
               (recipient && recipient !== 'all') || value(entry,'isToolOutput') || value(entry,'isVisuallyHiddenFromConversation')) continue;
           const sourceIds = value(entry, 'sourceMessageIds');
           const partIds = ids([value(entry, 'messageId'), value(entry, 'latestMessageId'), ...(Array.isArray(sourceIds) ? sourceIds.slice(0, 32) : [])]);
-          const text = reader.body(value(entry, 'content'), true);
           const meta = value(entry,'metadata');
           const refs = value(entry,'contentReferences') || value(meta,'content_references') || value(meta,'citations');
+          const text = answerBody(entry,refs);
           replies.push({ids:partIds, text:reader.citations(text,refs)});
         }
       }

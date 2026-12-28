@@ -13,7 +13,9 @@ def build_css():
     return '\n'.join((
         (ROOT / 'src/shell.css').read_text(encoding='utf-8'), reference,
         (ROOT / 'src/theme.css').read_text(encoding='utf-8'),
-        (ROOT / 'src/extras.css').read_text(encoding='utf-8')))
+        (ROOT / 'src/extras.css').read_text(encoding='utf-8'),
+        (ROOT / 'src/reading.css').read_text(encoding='utf-8'),
+        (ROOT / 'src/workspace.css').read_text(encoding='utf-8')))
 if __name__ == '__main__':
     css = build_css()
     # Byte writes keep the embedded and standalone styles identical on Windows.

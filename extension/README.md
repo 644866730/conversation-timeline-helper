@@ -1,4 +1,4 @@
-# Conversation Timeline 对话时间线 : GPT/Gemini · 1.12.1
+# Conversation Timeline 对话时间线 · 2.1.2
 
 **[从 Microsoft Edge 扩展商店安装](https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme)** · **[从 Chrome 网上应用店安装](https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc)**
 
@@ -7,6 +7,37 @@
 打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。点击旧节点时，扩展通过网页原生滚动或分页定位原消息。遇到无法识别的网页版本时，时间轴随实际挂载的消息更新。
 
 ChatGPT 近距离跳转使用短过渡，滚轮、触摸或阅读按键可立即接管。远距离跳转优先按当前虚拟列表的坐标直达目标。启用系统的减少动态效果后，近距离跳转也会直接到达。
+
+## 2.1.2 · 回复正文、定位与键盘操作
+
+修复切换 ChatGPT 对话后，部分未显示的回复只能搜到提问、导出只剩占位符的问题。改进消息列表重新排版后的续读位置。前进和返回后，键盘焦点保留在目录内。收藏中心从当前对话所在的窗口打开。[查看实测记录](docs/RELEASE_2.1.2.md)
+
+## 2.1.1 · 更简洁的目录和收藏
+
+点击页面边缘的圆形列表按钮或按 `Alt+Shift+T` 打开目录。切换「消息」「内容」「标注」浏览不同类型的记录，或用独立的「多选」按钮整理几轮问答。按住 Shift 点击另一轮，可以连续勾选当前列表中的问答。收藏中心按 `/` 搜索，按 `Esc` 清空关键词。版本号位于「高级与数据」底部。
+
+![对话目录与虚构旅行问答](docs/gallery/zh-light-directory.png)
+
+[收藏中心](docs/gallery/zh-light-library.png) · [深色设置](docs/gallery/zh-dark-settings.png) · [升级与使用指南](docs/WORKSPACE.md) · [2.1.1 验收报告](docs/RELEASE_2.1.1.md)
+
+运行包只含扩展所需的文件。在完整源码目录下可执行 `python tools/package_preview.py --output output/preview.html`，生成无需联网的交互演示。对话、搜索和星标使用本地示例，收藏中心与设置用实机截图演示。
+
+## 2.0.0 · 跨对话收藏、对照与交接
+
+- **跨对话整理收藏。** 在消息「…」中选择「整理收藏」，添加标题、标签或置顶。回跳地址和离线摘录分别勾选，默认关闭。点扩展图标进入「收藏中心」，按标题、标签、摘录或同一对话筛选。设置页保留 v1 星标备份，收藏中心另提供 v2 备份。
+- **对照两条内容。** 从消息菜单或代码预览固定参考 A，再选择另一条「与 A 对照」。可并排查看、交换两边、查看逐行差异或回到原文。窄屏可切换 A 与 B。
+- **复制新对话上下文。** 多选问答并打开预览。可只保留回复，再填写目标、已确认和待解决的问题。核对预览后自行复制粘贴。
+- **按站控制。** 「高级与数据」可分别停用 ChatGPT 或 Gemini，调整目录和搜索快捷键。总开关优先。
+
+详见[2.0 操作与升级说明](docs/WORKSPACE.md)和[2.0.0 验收报告](docs/RELEASE_2.0.0.md)。商店提供的版本可能与本地源码不同。
+
+## 1.16.0 · 查找、选择与续读
+
+- **搜到回复里的第几处。** 保持只看提问，输入关键词仍可搜索回复。用 Enter 和 Shift+Enter 前后定位，或点击搜索框下方的箭头。收藏也可单独筛选。
+- **带走需要的问答。** 在消息右侧点「…」复制本轮、仅复制回复或复制单条。点「多选」勾选问答，或输入 `2,7-9` 添加轮次。预览时可切换「仅回复」，然后复制 Markdown 或导出 Markdown、PDF。
+- **找到代码与表格。** 「内容」按代码、表格、来源、公式和图片分类。可按语言或内容检索，预览片段并跳回原文。表格支持复制为 TSV。
+- **以后接着读。** 在一条消息中选字，点「标注」选择颜色、写批注或复制摘录。默认只在本页保留。点击「读到这里」手动保存位置，在同一对话中点「继续阅读」恢复。
+- 详见[阅读工具使用说明](docs/READING_TOOLS.md)和[1.16.0 验证记录](docs/RELEASE_1.16.0.md)。商店提供的版本可能与本地源码不同。
 
 ## 1.12.1 新对话、重复提问与代码块
 
@@ -93,27 +124,27 @@ ChatGPT 和 Gemini 的提问带有引用、文件或图片时，优先使用用�
 
 无需编译。解压并在 Edge 的 edge://extensions/ 或 Chrome 的 chrome://extensions/ 开启开发者模式，选择「加载已解压的扩展程序」，选中包含 manifest.json 的本目录，再刷新 ChatGPT 或 Gemini。更新已有版本后，两平台已打开的标签页都需要刷新；浏览器可能要求确认新增 Gemini 站点访问。
 
-本发布源移除了固定开发 ID 的 key，加载后可能成为新扩展。旧版请先导出收藏，再停用旧版、加载新版、导入收藏。不能承诺自动继承不同扩展 ID 下的数据；不要同时启用两个版本。内存索引刷新后重建。
+本地更新前先导出收藏并备份旧文件。保留原加载路径和扩展 ID，用新文件更新原目录，在扩展管理页点「重新加载」并刷新对话页面。不建议先卸载。换目录安装可能分配新的 ID，收藏备份不包含批注、标注、手动阅读位置与设置。商店版请使用原商店更新。
 
 ## 文件与构建
 
 运行时使用 manifest.json、src/、popup/、print/、vendor/、icons/、privacy.html、privacy.css、PRIVACY.md 与许可文件。建议使用打包脚本生成安装目录所需的完整文件。
 
-商店专用打包：`python tools/package_store.py --output store-upload.zip`。此 ZIP 的 manifest.json 在根目录，并按白名单排除测试和演示文件。安装不需要 Python；只有重新打包才需 Python 3.9+。共享配色维护在 `src/theme.css`，修改后运行 `npm run styles` 更新注入样式。
+商店专用打包：`python tools/package_store.py --output store-upload.zip`。此 ZIP 的 manifest.json 在根目录，并按白名单排除测试和演示文件。安装不需要 Python；只有重新打包才需 Python 3.9+。共享配色维护在 `src/theme.css`，阅读与对照样式维护在 `src/reading.css` 和 `src/workspace.css`，修改后运行 `npm run styles` 更新注入样式。
 
-完整源码打包：`python tools/package.py`，不要将其替代商店上传包。
+使用 `python tools/package.py` 打包扩展源码。加上 `--include-site` 可一起打包上级目录中的中英文网站和项目说明。商店上传请单独运行 `tools/package_store.py`。
 
-开发测试：`npm test`、`python tests/browser_test.py`、`python tests/loaded_browser_test.py`、`python tests/navigation_browser_test.py`、`python tests/preview_browser_test.py`、`python tests/gemini_browser_test.py`、`python tests/i18n_browser_test.py`。浏览器测试需 tests/requirements.txt 中的开发依赖以及可用 Chromium。
+完整测试使用 `python tools/verify_release.py --previous <旧版运行目录>`，详见[复测方法](docs/RELEASE_2.1.1.md)。单项入口包括 `npm test`、`python tests/interface_browser_test.py`、`python tests/browser_test.py`、`python tests/loaded_browser_test.py`、`python tests/navigation_browser_test.py`、`python tests/preview_browser_test.py`、`python tests/gemini_browser_test.py`、`python tests/i18n_browser_test.py`、`python tests/reading_browser_test.py`、`python tests/workspace_browser_test.py --chromium <完整浏览器路径> --previous <旧版解压目录>`。浏览器测试需 tests/requirements.txt 中的开发依赖以及完整 Chromium。2.0 跨标签测试另需可从命令行运行的 OpenSSL，以便临时配置只访问本机的模拟对话。
 
 ## 隐私与许可
 
-已读取的正文保留在对话标签页内存中。选择 PDF 后，扩展将所选内容交给本地预览页排版。本地存储保存设置、收藏指纹、收藏时间和更新提醒状态。会话路径和必要交互仅用于本地导航。详见 PRIVACY.md。
+已读取的正文保留在对话标签页内存中。选择 PDF 后，扩展将所选内容交给本地预览页排版。本地存储保存设置、收藏指纹、收藏时间和更新提醒状态。手动阅读位置保留 90 天，勾选本机保存的标注会记录位置、颜色和批注。两者可在「高级与数据 → 标注与续读」中单独清空，均不写入 v1 收藏备份。普通星标不保存正文。整理时可以写入标题、标签和置顶状态，单独选择保存的会话地址与摘录会留在本机，清除原聊天不会删除这些副本。收藏中心的 v2 备份可单独选择是否包含地址和摘录。详见 [PRIVACY.md](PRIVACY.md)。
 
 部分样式源自 Reborn14 的 MIT 项目；保留 LICENSE、THIRD_PARTY_NOTICES.md 与 vendor/reborn14/LICENSE。本项目不是 OpenAI、Google 或 Reborn14 官方版本。
 
 ## 验证边界
 
-平台机制与已知限制见 docs/COMPATIBILITY.md，当前版本的验收范围以实际测试记录为准。docs/TEST_REPORT.md、docs/SOFT_UTILITY.md 与 docs/READING_TOOLS.md 分别保留历史版本记录。此前的本地模拟测试，以及查看已登录 Gemini 页面结构，都不能视为两平台全部真实场景已完成验收；网站结构和灰度差异可能影响识别及换页定位。
+平台机制与已知限制见 docs/COMPATIBILITY.md，当前版本的验收范围以实际测试记录为准。docs/TEST_REPORT.md、docs/SOFT_UTILITY.md 与 docs/READING_TOOLS.md 分别保留历史版本记录。本版使用临时浏览器配置和合成对话验收。登录状态、网站结构和灰度差异可能影响识别及换页定位。
 
 ## 发布者与联系
 

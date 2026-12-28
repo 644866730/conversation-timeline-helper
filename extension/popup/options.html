@@ -4,37 +4,62 @@
 <body>
   <header class="header">
     <img src="../icons/icon48.png" width="36" height="36" alt="">
-    <div class="brand"><h1><span data-i18n="Conversation Timeline">Conversation Timeline</span><span id="version" class="version"></span></h1><p data-i18n="让长对话，更好找。">让长对话，更好找。</p></div>
-    <label class="switch master" title="启用时间轴" data-i18n-title="启用时间轴"><input type="checkbox" id="enabled" aria-label="启用时间轴" data-i18n-aria="启用时间轴"><span></span></label>
+    <div class="brand"><h1><span data-i18n="Conversation Timeline">Conversation Timeline</span></h1></div>
+    <span class="saved" id="saved-state" role="status"></span>
+    <span class="master-caption" data-i18n="启用时间轴">启用时间轴</span><label class="switch master" title="启用时间轴" data-i18n-title="启用时间轴"><input type="checkbox" id="enabled" aria-label="启用时间轴" data-i18n-aria="启用时间轴"><span></span></label>
   </header>
-  <nav class="tabs" aria-label="设置分类" data-i18n-aria="设置分类" role="tablist">
+  <div class="tab-area">
+    <div class="page-heading" data-i18n="设置">设置</div>
+    <nav class="tabs" aria-label="设置分类" data-i18n-aria="设置分类" role="tablist">
     <button id="tab-general" role="tab" aria-controls="general" aria-selected="true" type="button" data-i18n="常用设置">常用设置</button>
     <button id="tab-advanced" role="tab" aria-controls="advanced" aria-selected="false" tabindex="-1" type="button" data-i18n="高级与数据">高级与数据</button>
-    <span class="saved" id="saved-state" role="status">更改自动保存</span>
-  </nav>
+    </nav>
+    <button type="button" class="link-button" id="open-library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg><span data-i18n="收藏中心">收藏中心</span></button>
+  </div>
   <main>
     <section id="general" role="tabpanel" aria-labelledby="tab-general">
       <section class="status-card" aria-live="polite">
-        <div class="status-heading"><div class="status-label"><span id="status-dot"></span><strong id="status-title">正在连接页面</strong></div><span id="coverage" class="badge">连接中</span></div>
-        <div class="metrics"><div><span class="total" id="total-count">—</span><span class="metric-unit" data-i18n="条消息">条消息</span></div><div class="metric-detail"><span id="role-count">等待当前对话</span><span id="mounted-count">本页已加载索引</span></div></div>
-        <p id="status-detail">等待当前对话</p>
-        <div class="status-actions"><button id="open-directory" type="button" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 4.5 4.5"/></svg><span data-i18n="搜索已加载消息">搜索已加载消息</span></button><button id="rescan-main" type="button" class="secondary" data-i18n="重新识别">重新识别</button></div>
+        <div class="status-art" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="status-heading">
+          <div class="status-label"><span id="status-dot"></span><strong id="status-title"></strong></div>
+          <div class="metrics" hidden><span class="total" id="total-count"></span><span class="metric-unit" data-i18n="条消息">条消息</span></div>
+        </div>
+        <p id="status-detail" hidden></p>
+        <div class="site-shortcuts">
+          <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">ChatGPT <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+          <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Gemini <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        </div>
+        <div class="status-actions" hidden><button id="open-directory" data-i18n-title="搜索已加载消息" type="button" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 4.5 4.5"/></svg><span data-i18n="搜索消息">搜索消息</span></button><button id="rescan-main" data-i18n-title="重新识别" data-i18n-aria="重新识别" type="button" class="secondary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 5v5h-5M3.5 19v-5h5M4.5 9a8 8 0 0 1 13.6-3.2l2.4 2.7m-17 7 2.4 2.7A8 8 0 0 0 19.5 15"/></svg></button></div>
       </section>
+      <div class="reading-settings">
       <div class="section-title reading-title" data-i18n="阅读设置">阅读设置</div>
       <div class="settings-group">
-        <label class="setting-row language-row"><span data-i18n="界面语言">界面语言</span><select id="language" aria-label="界面语言" data-i18n-aria="界面语言"><option value="auto">跟随浏览器</option></select></label>
-        <label class="setting-row"><span data-i18n="显示范围">显示范围</span><select id="includeAssistant"><option value="true" data-i18n="提问与回复">提问与回复</option><option value="false" data-i18n="只看我的提问">只看我的提问</option></select></label>
-        <label class="setting-row"><span data-i18n="外观主题">外观主题</span><select id="theme"><option value="auto" data-i18n="跟随当前网站">跟随当前网站</option><option value="light" data-i18n="浅色">浅色</option><option value="dark" data-i18n="深色">深色</option></select></label>
-        <label class="setting-row"><span data-i18n="时间轴位置">时间轴位置</span><select id="side"><option value="right" data-i18n="页面右侧">页面右侧</option><option value="left" data-i18n="页面左侧">页面左侧</option></select></label>
-        <div class="setting-row last"><label for="showPreview" data-i18n="悬停消息预览">悬停消息预览</label><label class="switch"><input id="showPreview" type="checkbox" aria-label="悬停消息预览" data-i18n-aria="悬停消息预览"><span></span></label></div>
+        <label class="setting-row language-row"><span class="pref-icon globe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM2.5 12h19M12 2.5q-8 9.5 0 19 8-9.5 0-19Z"/></svg></span><span data-i18n="界面语言">界面语言</span><select id="language" aria-label="界面语言" data-i18n-aria="界面语言"><option value="auto">跟随浏览器</option></select></label>
+        <label class="setting-row"><span class="pref-icon messages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10l-5 3v-3a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm3 5h8m-8 4h5"/></svg></span><span data-i18n="显示范围">显示范围</span><select id="includeAssistant"><option value="true" data-i18n="提问与回复">提问与回复</option><option value="false" data-i18n="只看我的提问">只看我的提问</option></select></label>
+        <label class="setting-row"><span class="pref-icon theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM12 3a9 9 0 1 0 0 18V3Z"/></svg></span><span data-i18n="外观主题">外观主题</span><select id="theme"><option value="auto" data-i18n="跟随当前网站">跟随当前网站</option><option value="light" data-i18n="浅色">浅色</option><option value="dark" data-i18n="深色">深色</option></select></label>
+        <label class="setting-row"><span class="pref-icon dock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm10 0v16"/></svg></span><span data-i18n="时间轴位置">时间轴位置</span><select id="side"><option value="right" data-i18n="页面右侧">页面右侧</option><option value="left" data-i18n="页面左侧">页面左侧</option></select></label>
+        <div class="setting-row last"><span class="pref-icon eye"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Zm13.5 0a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/></svg></span><label for="showPreview" data-i18n="悬停消息预览">悬停消息预览</label><label class="switch"><input id="showPreview" type="checkbox" aria-label="悬停消息预览" data-i18n-aria="悬停消息预览"><span></span></label></div>
+      </div>
       </div>
     </section>
     <section id="advanced" role="tabpanel" aria-labelledby="tab-advanced" hidden>
+      <div class="preferences">
+      <div class="section-title" data-i18n="站点开关">站点开关</div>
+      <div class="settings-group">
+        <div class="setting-row"><label for="chatgptEnabled">ChatGPT</label><label class="switch"><input type="checkbox" id="chatgptEnabled" aria-label="ChatGPT"><span></span></label></div>
+        <div class="setting-row last"><label for="geminiEnabled">Gemini</label><label class="switch"><input type="checkbox" id="geminiEnabled" aria-label="Gemini"><span></span></label></div>
+      </div>
       <div class="section-title" data-i18n="交互设置">交互设置</div>
-      <div class="setting-row"><span data-i18n="跳转期间可手动接管">跳转期间可手动接管</span></div>
-      <div class="setting-row feature-row"><label for="keyboard"><span data-i18n="页面快捷键">页面快捷键</span><small><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>T / ↑ / ↓</kbd></small></label><label class="switch"><input id="keyboard" type="checkbox" aria-label="页面快捷键" data-i18n-aria="页面快捷键"><span></span></label></div>
-      <div class="info-note" data-i18n="密集圆点可逐组查看附近消息。点「查看章节」跳转到标题。目录底部「导出对话」保存已加载的提问与回复，筛选栏的下载按钮只保存当前列表。使用 ↑ / ↓ 选择，按 Enter 定位。">密集圆点可逐组查看附近消息。点「查看章节」跳转到标题。目录底部「导出对话」保存已加载的提问与回复，筛选栏的下载按钮只保存当前列表。使用 ↑ / ↓ 选择，按 Enter 定位。</div>
-      <details id="diagnostic-details"><summary><span class="summary-title" data-i18n="适配与诊断">适配与诊断</span><span data-i18n="排查识别问题">排查识别问题</span></summary><div class="detail-body">
+      <div class="settings-group interaction">
+      <div class="setting-row feature-row"><label for="keyboard"><span data-i18n="页面快捷键">页面快捷键</span><small><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>↑ / ↓</kbd></small></label><label class="switch"><input id="keyboard" type="checkbox" aria-label="页面快捷键" data-i18n-aria="页面快捷键"><span></span></label></div>
+      <div class="key-grid">
+        <label for="key-toggle" data-i18n="展开或收起目录">展开或收起目录</label><select id="key-toggle"></select>
+        <label for="key-search" data-i18n="搜索消息">搜索消息</label><select id="key-search"></select>
+      </div>
+      </div>
+      </div>
+      <div class="data-settings">
+      <details id="diagnostic-details"><summary><span class="summary-title" data-i18n="适配与诊断">适配与诊断</span></summary><div class="detail-body">
         <p data-i18n="ChatGPT 在原位索引当前分支。点击节点可跳转到原消息，按 Esc 或滚轮可停止定位。">ChatGPT 在原位索引当前分支。点击节点可跳转到原消息，按 Esc 或滚轮可停止定位。</p>
         <div class="button-row"><button id="rescan" type="button" class="secondary" data-i18n="重新识别页面">重新识别页面</button><button id="reset-index" type="button" class="secondary" data-i18n="重建本页索引">重建本页索引</button></div>
         <label class="field"><span data-i18n="用户消息选择器">用户消息选择器</span><input id="customUserSelector" placeholder="留空使用当前网站内置识别器" data-i18n-placeholder="留空使用当前网站内置识别器" spellcheck="false" autocomplete="off" maxlength="1000"></label>
@@ -42,12 +67,18 @@
         <button id="save-selectors" type="button" class="secondary full" data-i18n="保存选择器并重新识别">保存选择器并重新识别</button>
         <pre id="diagnostics">暂无页面诊断</pre><button id="export-diagnostics" type="button" class="secondary full" data-i18n="导出诊断（不含对话正文）">导出诊断（不含对话正文）</button>
       </div></details>
-      <details id="bookmark-details"><summary><span class="summary-title" data-i18n="本地收藏与备份">本地收藏与备份</span><span id="bookmark-count">0 条</span></summary><div class="detail-body"><p data-i18n="只保存标识指纹和收藏时间，不保存聊天正文。ChatGPT 与 Gemini 收藏隔离，备份继续使用 v1 格式，不跨浏览器自动同步。">只保存标识指纹和收藏时间，不保存聊天正文。ChatGPT 与 Gemini 收藏隔离，备份继续使用 v1 格式，不跨浏览器自动同步。</p><div class="button-row"><button id="export-bookmarks" type="button" class="secondary" data-i18n="导出收藏">导出收藏</button><button id="import-bookmarks" type="button" class="secondary" data-i18n="导入收藏">导入收藏</button></div><input id="import-file" type="file" accept="application/json,.json" hidden><button id="clear-bookmarks" type="button" class="danger full" data-i18n="清空所有收藏">清空所有收藏</button></div></details>
-      <details id="privacy-details"><summary><span class="summary-title" data-i18n="隐私与权限">隐私与权限</span><span data-i18n="仅当前会话">仅当前会话</span></summary><div class="detail-body"><p data-i18n="ChatGPT 索引当前分支的消息，Gemini 索引网页实际加载的消息。正文只在当前标签页内存中处理，设置和收藏指纹保存在本地。">ChatGPT 索引当前分支的消息，Gemini 索引网页实际加载的消息。正文只在当前标签页内存中处理，设置和收藏指纹保存在本地。</p><p data-i18n="API 权限为 storage，用于保存设置、收藏和更新提醒状态。">API 权限为 storage，用于保存设置、收藏和更新提醒状态。</p><p><a href="../privacy.html" target="_blank" rel="noopener noreferrer" class="privacy-link" data-i18n="完整隐私说明（中文） ↗">完整隐私说明（中文） ↗</a></p></div></details>
-      <div class="advanced-footer"><button id="reset-settings" type="button" class="link-button" data-i18n="恢复默认设置">恢复默认设置</button><button id="open-settings-page" type="button" class="link-button" data-i18n="在标签页打开设置 ↗">在标签页打开设置 ↗</button></div>
+      <details id="bookmark-details"><summary><span class="summary-title" data-i18n="本地收藏与备份">本地收藏与备份</span><span id="bookmark-count">0 条</span></summary><div class="detail-body"><p data-i18n="此处只导入或导出 v1 星标。请在收藏中心备份标题、标签及可选的地址和摘录。">此处只导入或导出 v1 星标。请在收藏中心备份标题、标签及可选的地址和摘录。</p><button id="library-backup" type="button" class="secondary full" data-i18n="收藏中心">收藏中心</button><div class="button-row"><button id="export-bookmarks" type="button" class="secondary" data-i18n="导出收藏">导出收藏</button><button id="import-bookmarks" type="button" class="secondary" data-i18n="导入收藏">导入收藏</button></div><input id="import-file" type="file" accept="application/json,.json" hidden><button id="clear-bookmarks" type="button" class="danger full" data-i18n="清空所有收藏">清空所有收藏</button></div></details>
+      <details id="reading-details"><summary><span class="summary-title" data-i18n="标注与续读">标注与续读</span><span id="reading-count">0</span></summary><div class="detail-body">
+        <div class="setting-row"><label for="selection" data-i18n="划词标注入口">划词标注入口</label><label class="switch"><input id="selection" type="checkbox" data-i18n-aria="划词标注入口"><span></span></label></div>
+        <div class="setting-row"><label for="progress" data-i18n="手动记录阅读位置">手动记录阅读位置</label><label class="switch"><input id="progress" type="checkbox" data-i18n-aria="手动记录阅读位置"><span></span></label></div>
+        <p data-i18n="手动续读保留 90 天。标注默认仅本页，勾选保存才会在本机保留定位信息、颜色和批注。收藏备份不包含这些数据。">手动续读保留 90 天。标注默认仅本页，勾选保存才会在本机保留定位信息、颜色和批注。收藏备份不包含这些数据。</p>
+        <div class="button-row"><button type="button" class="danger" id="clear-notes" data-i18n="清空本机标注">清空本机标注</button><button type="button" class="danger" id="clear-progress" data-i18n="清空阅读位置">清空阅读位置</button></div>
+      </div></details>
+      <details id="privacy-details"><summary><span class="summary-title" data-i18n="隐私与权限">隐私与权限</span></summary><div class="detail-body"><p data-i18n="普通星标只保存指纹和时间。整理收藏时，可分别选择在本机保存回跳地址和摘录。">普通星标只保存指纹和时间。整理收藏时，可分别选择在本机保存回跳地址和摘录。</p><p data-i18n="storage 用于设置、收藏、手动标注、续读和更新提醒。">storage 用于设置、收藏、手动标注、续读和更新提醒。</p><p><a href="../privacy.html" target="_blank" rel="noopener noreferrer" class="privacy-link" data-i18n="完整隐私说明（中文） ↗">完整隐私说明（中文） ↗</a></p></div></details>
+      <div class="advanced-footer"><span id="version" class="version"></span><button id="reset-settings" type="button" class="link-button" data-i18n="恢复默认设置">恢复默认设置</button><button id="open-settings-page" type="button" class="link-button" data-i18n="在标签页打开设置 ↗">在标签页打开设置 ↗</button></div>
+      </div>
     </section>
   </main>
-  <footer class="footer"><span class="privacy-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c2.1 1.6 4.8 2.8 8 3.5V11c0 4.6-3 8-8 10-5-2-8-5.4-8-10V6.5c3.2-.7 5.9-1.9 8-3.5Z"/><path d="m8.5 12 2.3 2.3 4.7-4.8"/></svg><span data-i18n="仅当前会话 · 本地索引">仅当前会话 · 本地索引</span></span><span data-i18n="固定时间轴 · 无滑条">固定时间轴 · 无滑条</span></footer>
-  <div id="notice" class="notice" role="status" hidden></div>
+  <div class="notice" hidden><span id="notice" role="status"></span><button id="dismiss-notice" type="button" data-i18n-aria="关闭" data-i18n-title="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button></div>
   <script src="../src/i18n.js"></script><script src="i18n.js"></script><script src="../src/core.js"></script><script src="../src/update-core.js"></script><script src="../src/update-notice.js"></script><script src="popup.js"></script>
 </body></html>

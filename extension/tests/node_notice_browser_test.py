@@ -12,7 +12,7 @@ def main():
         page=browser.new_page(viewport={'width':1280,'height':800},locale='zh-CN',reduced_motion='reduce')
         page.set_content(re.sub(r'<script\b[^>]*>.*?</script>|<link\b[^>]*>','',read('demo/index.html'),flags=re.S))
         page.add_style_tag(content=read('demo/demo.css'))
-        for f in ['demo/fixture.js','tests/browser-mock.js','src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','src/styles.js']:
+        for f in ['demo/fixture.js','tests/browser-mock.js','src/i18n.js','src/core.js','src/loaded-index.js','src/adapter.js','src/navigation-core.js','src/navigation.js','src/preview-guard.js','vendor/marked/marked.umd.js','src/reading-core.js','src/reading-dom.js','src/annotations.js','src/workspace-core.js','src/workspace.js','src/reading-tools.js','src/styles.js']:
             page.add_script_tag(content=read(f))
         page.evaluate("globalThis.__testLocation={href:'https://chatgpt.com/c/notice-test'}; GTNFixture.setLayout('modern',8,'notice')")
         page.add_script_tag(content='((location)=>{'+read('src/content.js')+'})(globalThis.__testLocation);')

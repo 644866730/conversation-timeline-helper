@@ -1,9 +1,139 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Conversation Timeline for ChatGPT and Gemini</title><link rel="icon" href="icon128.png"><link rel="stylesheet" href="site.css"></head><body><header><img src="icon128.png" alt=""><div><strong>Conversation Timeline</strong></div></header><main><nav class="site-nav" aria-label="Site navigation"><a href="index-en.html">Overview</a> · <a href="privacy-en.html">Privacy</a> · <a href="support-en.html">Support</a> · <a href="index.html" lang="zh-CN">简体中文</a></nav><h1>Conversation Timeline for ChatGPT and Gemini</h1>
-<p class="lead">Find the messages you need in long conversations.</p>
-<div class="actions install-actions"><a class="pill pill-primary" href="https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme">Install from Microsoft Edge Add-ons</a><a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">Install from the Chrome Web Store</a><a class="pill" href="https://github.com/644866730/conversation-timeline-helper">View source</a></div>
-<div class="features"><div><h2>Timeline and search</h2><p>Navigate messages in order and search for matching text in context. Open a ChatGPT conversation or switch chats in the sidebar. The timeline loads the active branch’s history in the background while you keep reading.</p></div><div><h2>Bookmarks and sections</h2><p>Mark important messages, expand reply headings, and return to your previous reading position.</p></div><div><h2>Local and multilingual</h2><p>Choose from eight interface languages. Chat text stays in the current tab. Settings and bookmark markers are saved locally.</p></div></div>
-<p>Works on chatgpt.com, chat.openai.com, and gemini.google.com. Reload a ChatGPT conversation to return to the latest turn.</p>
-<div class="actions"><a class="pill" href="support-en.html">Use and support</a><a class="pill" href="privacy-en.html">Privacy policy</a></div>
-<h2>Install from source</h2><p>The repository contains a Manifest V3 extension for Edge and Chrome. Enable developer mode at <code>edge://extensions/</code> or <code>chrome://extensions/</code>, load the <code>extension</code> folder, and refresh your ChatGPT or Gemini tabs. The current source version is 1.10.0. See the store page for its available version.</p>
-<p><a href="https://github.com/644866730/conversation-timeline-helper/blob/main/extension/CHANGELOG.md">Release notes</a> · <a href="mailto:NikieRamamonjisoa@gmail.com">Contact the publisher</a></p></main><footer>GuanChanghao · Local processing · Unofficial extension</footer></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Conversation Timeline for ChatGPT and Gemini</title>
+  <link rel="icon" href="icon128.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="nav-inner">
+    <a class="brand" href="index-en.html"><img src="icon128.png" width="33" height="33" alt="">Conversation Timeline</a>
+    <nav class="links" aria-label="Site navigation">
+      <a class="overview" href="index-en.html" aria-current="page">Overview</a>
+      <a href="support-en.html">Support</a>
+      <a href="privacy-en.html">Privacy</a>
+      <a href="index.html" lang="zh-CN">简体中文</a>
+      <a class="source" href="https://github.com/644866730/conversation-timeline-helper">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    </nav>
+    <button class="switch-theme" type="button" aria-label="Dark appearance" title="Switch appearance" aria-pressed="false" hidden>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A9 9 0 0 1 9.4 3.5a9.1 9.1 0 1 0 11.1 11.1Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <h1>Any message. <span>One click away.</span></h1>
+    <p class="lead">A timeline for ChatGPT and Gemini.</p>
+    <div class="actions install-actions">
+      <a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">Add to Chrome</a>
+      <a class="pill" href="https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme">Add to Edge</a>
+    </div>
+  </div>
+  <section class="showcase" aria-label="Interface preview">
+    <div class="gallery-tools" hidden>
+      <fieldset class="segments">
+        <legend class="sr">Choose a preview</legend>
+        <label>
+          <input type="radio" name="view" value="directory" checked data-compact="panel"
+            data-alt="Sample lakeside chat with the message outline" data-compact-alt="Message outline">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg>Outline</span>
+        </label>
+        <label>
+          <input type="radio" name="view" value="library" data-compact="library-mobile"
+            data-alt="Bookmark library organised by tags and website" data-compact-alt="Compact bookmark library">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg>Library</span>
+        </label>
+        <label>
+          <input type="radio" name="view" value="settings" data-compact="popup"
+            data-alt="Reading preferences in the full settings page" data-compact-alt="Action popup connected to a sample chat">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z"/></svg>Settings</span>
+        </label>
+      </fieldset>
+      <button type="button" class="zoom" aria-haspopup="dialog" aria-controls="detail" aria-label="Enlarge preview" title="Enlarge preview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></button>
+    </div>
+    <figure class="display">
+      <div class="screen" data-slide="directory">
+        <img src="extension/docs/gallery/en-light-directory.png" width="1200" height="824" fetchpriority="high" alt="Sample lakeside chat with the message outline">
+      </div>
+      <figcaption class="sr" aria-live="polite"></figcaption>
+    </figure>
+    <dialog id="detail" aria-labelledby="detail-title">
+      <form method="dialog"><span id="detail-title"></span><button class="zoom" aria-label="Close" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
+      <img alt="">
+    </dialog>
+  </section>
+  <section class="benefits">
+    <div class="wrap">
+      <h2 class="section-title">From reading <span class="ink-sub">to reusing.</span></h2>
+      <div class="stories">
+        <article class="story">
+          <svg class="illustration" aria-hidden="true" viewBox="0 0 222 128">
+            <rect x="26" y="12" width="157" height="100" rx="20" opacity=".085"/>
+            <g fill="none" stroke="currentColor" stroke-width="7">
+              <path d="M50 38h98M50 62h72M50 86h51" opacity=".26"/>
+              <path d="M50 62h54"/>
+              <circle cx="151" cy="68" r="26" fill="var(--bg)" stroke-width="6"/><path d="m171 88 22 22" stroke-width="10"/>
+            </g>
+            <path d="M135 68h32" fill="none" stroke="currentColor" stroke-width="8"/>
+          </svg>
+          <div><h3>Find the right line</h3><p>Search prompts and replies. Press Enter to step through matches.</p></div>
+        </article>
+        <article class="story">
+          <svg class="illustration" aria-hidden="true" viewBox="0 0 222 128">
+            <g transform="rotate(-10 101 60)"><rect x="41" y="19" width="101" height="88" rx="17" opacity=".16"/><rect x="54" y="6" width="104" height="94" rx="18" opacity=".29"/></g>
+            <rect x="69" y="19" width="115" height="100" rx="18" fill="var(--bg)" stroke="currentColor" stroke-opacity=".35" stroke-width="3"/>
+            <path d="M94 41h24m-24 19h36m-36 19h54m-54 19h41" fill="none" stroke="currentColor" stroke-width="7" stroke-opacity=".36"/>
+            <path d="M144 19v41l14-10 14 10V19Z"/>
+          </svg>
+          <div><h3>Save a passage</h3><p>Tag excerpts and find them across chats.</p></div>
+        </article>
+        <article class="story">
+          <svg class="illustration" aria-hidden="true" viewBox="0 0 222 128">
+            <rect x="40" y="16" width="111" height="99" rx="16" opacity=".13"/>
+            <path d="M63 40h53M63 61h34M63 82h42" fill="none" stroke="currentColor" stroke-width="7" stroke-opacity=".53"/>
+            <circle cx="149" cy="72" r="40" fill="var(--bg)"/><circle cx="149" cy="72" r="34"/>
+            <path d="M149 91V54m-14 14 14-14 14 14" stroke="var(--bg)" stroke-width="6" fill="none"/>
+          </svg>
+          <div><h3>Pick up the thread</h3><p>Compare replies or export selected turns as Markdown or PDF.</p></div>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section class="wrap install">
+    <div>
+      <p class="label">Source version 2.1.2</p>
+      <h2 class="section-title">Install from source.</h2>
+      <p>Available in eight languages. Store versions may vary.</p>
+      <div class="actions">
+        <a href="https://github.com/644866730/conversation-timeline-helper">View source on GitHub ›</a>
+        <a href="https://github.com/644866730/conversation-timeline-helper/blob/main/extension/CHANGELOG.md">Release notes ›</a>
+      </div>
+    </div>
+    <ol>
+      <li>Unzip the source and enable developer mode at <code>chrome://extensions/</code> or <code>edge://extensions/</code>.</li>
+      <li>Choose Load unpacked and select the <code>extension</code> folder containing <code>manifest.json</code>.</li>
+      <li>Refresh the chat. Open the outline with the round list button or press <kbd>Alt + Shift + T</kbd>.</li>
+    </ol>
+  </section>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <p>Works on chatgpt.com, chat.openai.com and gemini.google.com. Screenshots use sample chats. Website layouts and account rollouts may affect message detection. No additional AI model or API key is required.</p>
+    <p>An independent extension unaffiliated with Microsoft, OpenAI, ChatGPT, Google, Gemini or Reborn14. The timeline adapts styles from Reborn14’s MIT-licensed project. The license is included in the extension.</p>
+    <div class="footer-links">
+      <span>GuanChanghao · Conversation Timeline</span>
+      <a href="support-en.html">Support</a>
+      <a href="privacy-en.html">Privacy</a>
+      <a href="https://github.com/644866730/conversation-timeline-helper/issues">Report an issue</a>
+      <a href="mailto:NikieRamamonjisoa@gmail.com">Contact the publisher</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

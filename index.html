@@ -1,14 +1,139 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>对话时间线 · ChatGPT 与 Gemini</title><link rel="icon" href="icon128.png"><link rel="stylesheet" href="site.css"></head><body><header><img src="icon128.png" alt=""><div><strong>对话时间线</strong><br><span>CONVERSATION TIMELINE</span></div></header><main><nav class="site-nav" aria-label="页面导航"><a href="index.html">产品介绍</a> · <a href="privacy.html">隐私政策</a> · <a href="support.html">使用支持</a> · <a href="index-en.html" lang="en">English</a></nav><h1>ChatGPT 与 Gemini 的对话时间线</h1>
-<p class="lead">为 ChatGPT 与 Gemini 网页提供对话时间轴、消息目录和本地收藏。固定高度、无滑条，让长对话更好找。</p>
-<div class="actions install-actions"><a class="pill pill-primary" href="https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme">从 Microsoft Edge 扩展商店安装</a><a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">从 Chrome 网上应用店安装</a><a class="pill" href="https://github.com/644866730/conversation-timeline-helper">查看源码</a></div>
-<p>时间轴从顶部最旧消息排到最新消息。打开或从侧栏切换 ChatGPT 对话时，时间轴自动在后台补齐当前分支的提问与回复。加载期间保留阅读位置。刷新对话后自动定位到最新一轮。</p>
-<div class="check">正文在当前标签页内存处理。设置与收藏保存在本地。</div>
-<h2>主要功能</h2><ul><li>提问与回复时间轴、悬停预览、消息搜索和关键词上下文高亮。</li><li>本地收藏及备份、回复章节导航、密集节点附近消息选择。</li><li>主动跳转后返回刚才的阅读处，导出当前筛选列表的 Markdown。</li><li>简体中文、繁体中文、英语、日语、韩语、西班牙语、法语、德语，或跟随浏览器。</li><li>深浅主题、左右位置、键盘操作及图片或附件预览阅读位置保护。</li></ul>
-<p>适用于 <code>chatgpt.com</code>、<code>chat.openai.com</code> 和 <code>gemini.google.com</code>。界面语言在设置中切换，自动保存并同步到已打开的时间轴；聊天正文和章节原文保持不变。</p>
-<p>本扩展不提供额外 AI 模型，不需要扩展 API Key。使用 ChatGPT 与 Gemini 本身的条件由对应服务决定。网页改版和账号灰度布局可能影响消息识别或定位；扩展不扫描账号中的其他会话。</p>
-<h2>从源码安装</h2><p>在 <code>edge://extensions/</code> 或 <code>chrome://extensions/</code> 开启开发者模式，加载仓库中的 <code>extension</code> 文件夹，再刷新 ChatGPT 或 Gemini。当前源码版本为 1.10.0。商店可安装的版本以商店页面为准。</p>
-<p><strong>持续适配与更新：</strong>跟进 ChatGPT 与 Gemini 的页面结构及阅读交互，维护兼容性。<a href="https://github.com/644866730/conversation-timeline-helper/blob/main/extension/CHANGELOG.md">查看更新记录</a>；兼容问题可在 <a href="https://github.com/644866730/conversation-timeline-helper/issues">GitHub Issues</a> 反馈。</p>
-<div class="actions"><a class="pill" href="privacy.html">隐私政策</a><a class="pill" href="support.html">使用帮助与支持</a><a class="pill" href="https://github.com/644866730/conversation-timeline-helper">GitHub 开源代码</a></div>
-<h2>关于发布者</h2><p>GuanChanghao<br>支持与隐私邮箱 <a href="mailto:NikieRamamonjisoa@gmail.com">NikieRamamonjisoa@gmail.com</a></p>
-<p>非 Microsoft、OpenAI、ChatGPT、Google、Gemini 或 Reborn14 官方产品。部分时间轴样式基于 Reborn14 的 MIT 开源项目改编，相关许可保留在安装包中。</p></main><footer>GuanChanghao · 本地处理 · 非官方扩展</footer></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>对话时间线 · ChatGPT 与 Gemini</title>
+  <link rel="icon" href="icon128.png">
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="nav-inner">
+    <a class="brand" href="index.html"><img src="icon128.png" width="33" height="33" alt="">对话时间线</a>
+    <nav class="links" aria-label="页面导航">
+      <a class="overview" href="index.html" aria-current="page">概览</a>
+      <a href="support.html">使用支持</a>
+      <a href="privacy.html">隐私政策</a>
+      <a href="index-en.html" lang="en">English</a>
+      <a class="source" href="https://github.com/644866730/conversation-timeline-helper">GitHub <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
+    </nav>
+    <button class="switch-theme" type="button" aria-label="深色外观" title="切换深浅色" aria-pressed="false" hidden>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A9 9 0 0 1 9.4 3.5a9.1 9.1 0 1 0 11.1 11.1Z"/></svg>
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <h1>长对话，<span>一点就到。</span></h1>
+    <p class="lead">为 ChatGPT 和 Gemini 加一条时间线。</p>
+    <div class="actions install-actions">
+      <a class="pill pill-primary" href="https://chromewebstore.google.com/detail/plbppogkpcaodclgpghpboiijpbihbkc">安装到 Chrome</a>
+      <a class="pill" href="https://microsoftedge.microsoft.com/addons/detail/likbkmdilpnhppmjepjglegnobahphme">安装到 Edge</a>
+    </div>
+  </div>
+  <section class="showcase" aria-label="界面预览">
+    <div class="gallery-tools" hidden>
+      <fieldset class="segments">
+        <legend class="sr">选择预览界面</legend>
+        <label>
+          <input type="radio" name="view" value="directory" checked data-compact="panel"
+            data-alt="湖畔周末的示例对话和消息目录" data-compact-alt="消息目录">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg>目录</span>
+        </label>
+        <label>
+          <input type="radio" name="view" value="library" data-compact="library-mobile"
+            data-alt="按标签和平台整理的收藏中心" data-compact-alt="窄屏收藏中心">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4Z"/></svg>收藏</span>
+        </label>
+        <label>
+          <input type="radio" name="view" value="settings" data-compact="popup"
+            data-alt="独立设置页的常用设置" data-compact-alt="已连接示例对话的扩展弹窗">
+          <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z"/></svg>设置</span>
+        </label>
+      </fieldset>
+      <button type="button" class="zoom" aria-haspopup="dialog" aria-controls="detail" aria-label="放大预览" title="放大预览"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"/></svg></button>
+    </div>
+    <figure class="display">
+      <div class="screen" data-slide="directory">
+        <img src="extension/docs/gallery/zh-light-directory.png" width="1200" height="824" fetchpriority="high" alt="湖畔周末的示例对话和消息目录">
+      </div>
+      <figcaption class="sr" aria-live="polite"></figcaption>
+    </figure>
+    <dialog id="detail" aria-labelledby="detail-title">
+      <form method="dialog"><span id="detail-title"></span><button class="zoom" aria-label="关闭" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg></button></form>
+      <img alt="">
+    </dialog>
+  </section>
+  <section class="benefits">
+    <div class="wrap">
+      <h2 class="section-title">读过的，<span class="ink-sub">随时用得上。</span></h2>
+      <div class="stories">
+        <article class="story">
+          <svg class="illustration" aria-hidden="true" viewBox="0 0 222 128">
+            <rect x="26" y="12" width="157" height="100" rx="20" opacity=".085"/>
+            <g fill="none" stroke="currentColor" stroke-width="7">
+              <path d="M50 38h98M50 62h72M50 86h51" opacity=".26"/>
+              <path d="M50 62h54"/>
+              <circle cx="151" cy="68" r="26" fill="var(--bg)" stroke-width="6"/><path d="m171 88 22 22" stroke-width="10"/>
+            </g>
+            <path d="M135 68h32" fill="none" stroke="currentColor" stroke-width="8"/>
+          </svg>
+          <div><h3>直达原文</h3><p>在提问和回复中搜索，按 Enter 逐处定位。</p></div>
+        </article>
+        <article class="story">
+          <svg class="illustration" aria-hidden="true" viewBox="0 0 222 128">
+            <g transform="rotate(-10 101 60)"><rect x="41" y="19" width="101" height="88" rx="17" opacity=".16"/><rect x="54" y="6" width="104" height="94" rx="18" opacity=".29"/></g>
+            <rect x="69" y="19" width="115" height="100" rx="18" fill="var(--bg)" stroke="currentColor" stroke-opacity=".35" stroke-width="3"/>
+            <path d="M94 41h24m-24 19h36m-36 19h54m-54 19h41" fill="none" stroke="currentColor" stroke-width="7" stroke-opacity=".36"/>
+            <path d="M144 19v41l14-10 14 10V19Z"/>
+          </svg>
+          <div><h3>留住重点</h3><p>给摘录加标签，跨对话查找。</p></div>
+        </article>
+        <article class="story">
+          <svg class="illustration" aria-hidden="true" viewBox="0 0 222 128">
+            <rect x="40" y="16" width="111" height="99" rx="16" opacity=".13"/>
+            <path d="M63 40h53M63 61h34M63 82h42" fill="none" stroke="currentColor" stroke-width="7" stroke-opacity=".53"/>
+            <circle cx="149" cy="72" r="40" fill="var(--bg)"/><circle cx="149" cy="72" r="34"/>
+            <path d="M149 91V54m-14 14 14-14 14 14" stroke="var(--bg)" stroke-width="6" fill="none"/>
+          </svg>
+          <div><h3>接着写</h3><p>对照两版回复，按轮导出 Markdown 或 PDF。</p></div>
+        </article>
+      </div>
+    </div>
+  </section>
+  <section class="wrap install">
+    <div>
+      <p class="label">源码版本 2.1.2</p>
+      <h2 class="section-title">从源码安装。</h2>
+      <p>支持八种语言。商店版本以各平台实际提供的更新为准。</p>
+      <div class="actions">
+        <a href="https://github.com/644866730/conversation-timeline-helper">在 GitHub 查看源码 ›</a>
+        <a href="https://github.com/644866730/conversation-timeline-helper/blob/main/extension/CHANGELOG.md">更新记录 ›</a>
+      </div>
+    </div>
+    <ol>
+      <li>解压源码，在 <code>chrome://extensions/</code> 或 <code>edge://extensions/</code> 开启开发者模式。</li>
+      <li>选择「加载已解压的扩展程序」，打开包含 <code>manifest.json</code> 的 <code>extension</code> 文件夹。</li>
+      <li>刷新对话页面，点击右侧圆形列表按钮，或按 <kbd>Alt + Shift + T</kbd> 打开目录。</li>
+    </ol>
+  </section>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <p>适用于 chatgpt.com、chat.openai.com 和 gemini.google.com。示例图片使用本地模拟对话。网站布局和账号差异可能影响消息识别。扩展不提供 AI 模型，无需额外的 API 密钥。</p>
+    <p>本扩展独立开发，与 Microsoft、OpenAI、ChatGPT、Google、Gemini 或 Reborn14 无官方隶属关系。部分时间轴样式改编自 Reborn14 的 MIT 开源项目，许可随安装包提供。</p>
+    <div class="footer-links">
+      <span>GuanChanghao · 对话时间线</span>
+      <a href="support.html">使用支持</a>
+      <a href="privacy.html">隐私政策</a>
+      <a href="https://github.com/644866730/conversation-timeline-helper/issues">问题反馈</a>
+      <a href="mailto:NikieRamamonjisoa@gmail.com">联系发布者</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

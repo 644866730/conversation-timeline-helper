@@ -204,12 +204,20 @@
   }
   // Read the same painted message subtree for search, previews and Markdown. Some
   // sites give the screen reader a separate label and mark the visible text aria-hidden.
-  function readBody(element, role) {
+  function readingTree(element,role) {
+    const origins = new WeakMap();
+    return {...readBody(element,role,origins), origins};
+  }
+  function readBody(element, role, origins = null) {
     const bodySelector = role === 'user' ? USER_BODY : ASSISTANT_BODY;
     const skip = TEXT_SKIP + ',' + (role === 'user' ? USER_CONTEXT : ASSISTANT_CONTEXT);
     let composed = false, includeVisualCopy = false;
     function copy(node, inBody) {
-      if (node.nodeType === Node.TEXT_NODE) return copyDocument.createTextNode(node.nodeValue);
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = copyDocument.createTextNode(node.nodeValue);
+        origins?.set(text,node);
+        return text;
+      }
       if (node.nodeType !== Node.ELEMENT_NODE || node.matches(skip)) return null;
       const style = getComputedStyle(node);
       if (style.display === 'none' || style.visibility === 'hidden' || style.contentVisibility === 'hidden') return null;
@@ -229,7 +237,7 @@
           const language = node.getAttribute('data-language') || '';
           if (/^[\w+-]{1,40}$/.test(language)) code.className = 'language-' + language;
           code.textContent = source;
-          pre.append(code);
+          pre.append(code); origins?.set(pre,node);
           return pre;
         }
       }
@@ -237,9 +245,12 @@
           node.closest('code-block')?.querySelector('pre code')) return null;
       if (node.localName === 'svg') {
         if (role !== 'assistant' || node.getAttribute('aria-hidden') === 'true') return null;
-        return diagramImage(node);
+        const image = diagramImage(node);
+        if (image) origins?.set(image,node);
+        return image;
       }
       const result = copyDocument.importNode(node, false);
+      origins?.set(result,node);
       for (const name of ['data-gtn-image','data-gtn-source','data-gtn-math','data-gtn-pre-wrap']) result.removeAttribute(name);
       if (style.whiteSpace.startsWith('pre') || style.whiteSpace === 'break-spaces') result.setAttribute('data-gtn-pre-wrap','');
       if (node.matches('img,canvas')) {
@@ -308,6 +319,8 @@
         previous.role === role && previous.raw === raw && previous.language === language) return previous.text;
     const {nodes, composed, abbreviated} = readBody(element, role);
     const markdown = abbreviated ? '' : markdownFor(nodes, language);
+    const tableSpans = nodes.flatMap(node => [...(node.matches('table') ? [node] : []),...node.querySelectorAll('table')])
+      .map(table => !!table.querySelector('[colspan]:not([colspan="1"]),[rowspan]:not([rowspan="1"])'));
     let text = C.normalizeText(nodes.map(copy => {
       // Do not merge neighboring block text into a single unsearchable word.
       copy.querySelectorAll('p, div, li, pre, h1, h2, h3, h4, h5, h6, tr, th, td, br, figure, figcaption, caption').forEach(node => {
@@ -326,7 +339,7 @@
     const truncated = text.length > 120000;
     if (truncated) text = text.slice(0, 120000) + ' … [索引已截断]';
     const staticMedia = !!placeholder && placeholder.pending === undefined && !element.querySelector('canvas');
-    cache.set(element, {raw, role, text, markdown, placeholder, staticMedia, composed, language, truncated:truncated || abbreviated === true});
+    cache.set(element, {raw, role, text, markdown, tableSpans, placeholder, staticMedia, composed, language, truncated:truncated || abbreviated === true});
     return text;
   }
   /** Resolve live headings on demand; the memory index only stores plain metadata. */
@@ -561,7 +574,7 @@
       roleCounts[entry.role]++;
       const unit = entry.node.getAttribute('data-content-search-unit-key') || entry.node.getAttribute('data-chatgpt-search-unit-key');
       return {key, role: entry.role, ordinal: index + 1, roleOrdinal: roleCounts[entry.role], text, outline, placeholder,
-        markdown:cache.get(content)?.markdown || '', truncated:cache.get(content)?.truncated || false,
+        markdown:cache.get(content)?.markdown || '', tableSpans:cache.get(content)?.tableSpans || [], truncated:cache.get(content)?.truncated || false,
         preview: C.excerpt(text, 110), target:positionTarget(target,entry.node,bodySelector), content, source: entry.name, native: !!native,
         ...navigationMeta(entry.node, target), messageIds: ids, orderHint: positionalHint(entry.node, target),
         aliases: [unit ? 'unit:' + unit + ':' + entry.role : '',
@@ -647,5 +660,5 @@
     const reverse = !isDocumentScroller(element) && getComputedStyle(element).flexDirection === 'column-reverse';
     return reverse ? {min: -maximum, max: 0} : {min: 0, max: maximum};
   }
-  root.GTNextAdapter = Object.freeze({collect, validateSelector, cleanText, invalidateTextCache, outlineNodes, toMarkdown, findScrollParent, isDocumentScroller, scrollTop, viewportTop, ROLE_MARKERS, GEMINI_MARKERS, TURN_SELECTOR, MESSAGE_SELECTOR, conversationScope:chooseScope, platform, findConversationScroller, scrollBounds, chatGPTRefreshView, messageIds});
+  root.GTNextAdapter = Object.freeze({collect, validateSelector, cleanText, invalidateTextCache, readingTree, outlineNodes, toMarkdown, findScrollParent, isDocumentScroller, scrollTop, viewportTop, ROLE_MARKERS, GEMINI_MARKERS, TURN_SELECTOR, MESSAGE_SELECTOR, conversationScope:chooseScope, platform, findConversationScroller, scrollBounds, chatGPTRefreshView, messageIds});
 })(globalThis);

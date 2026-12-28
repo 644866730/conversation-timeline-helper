@@ -96,3 +96,48 @@ test('identity checks skip getters and other unrelated fields',()=>{
   Object.defineProperty(normal.entries[0],'attachments',{get(){throw Error('not message content');}});
   assert.equal(read([surface([normal])]).length,2);
 });
+
+function referenceRow(key='painted',index=1,markdown='final text') {
+  const entry=row(route,key), answer=entry.turn.items.at(-1), id=answer.messageId;
+  const model={fallbackMarkdownVersion:1,fallbackMarkdown:markdown};
+  const ref={type:'dil',source_message_status:'finished_successfully',source_message_id:id,model_dil_v2:model};
+  answer.content='::chatgpt-content-reference{index="'+index+'" source_message_id="'+id+'"}';
+  answer.contentReferences=Array.from({length:index},()=>({type:'code',text:'not the rendered reply'})).concat(ref);
+  return {entry,answer,model,ref};
+}
+test('offscreen final answers keep their own Markdown, code, table and repeated text',()=>{
+  const body='| Fruit | Colour |\n|---|---|\n| Apple | Red |\n\n```python\nprint(7)\n```';
+  const rows=[referenceRow('painted',0),referenceRow('offscreen',1,body),
+    referenceRow('same-1',0,'same answer'),referenceRow('same-2',0,'same answer')].map(x=>x.entry);
+  const messages=read([surface([{rows,getRowKey:()=>0}])]).filter(x=>x.role==='assistant');
+  assert.deepEqual(messages.map(x=>x.text),['final text',body,'same answer','same answer']);
+  assert.equal(new Set(messages.map(x=>x.ids[0])).size,4);
+});
+test('do not follow a reference to a different message, non-final, incomplete or unsupported content',()=>{
+  for(const change of [
+    ({ref})=>ref.source_message_id='other',({answer})=>answer.messageId='other',
+    ({answer})=>delete answer.phase,({answer})=>answer.phase='analysis',
+    ({answer})=>answer.channel='analysis',({answer})=>answer.isToolOutput=true,
+    ({answer})=>answer.isVisuallyHiddenFromConversation=true,
+    ({answer})=>answer.content=answer.content.replace('index="1"','index="2"'),
+    ({ref})=>ref.type='unknown',({ref})=>ref.source_message_status='in_progress',
+    ({model})=>model.fallbackMarkdownVersion=2,({model})=>model.fallbackMarkdown={text:'private'},
+    ({answer})=>answer.contentReferences.reverse()
+  ]){
+    const fixture=referenceRow();change(fixture);
+    const projection=read([surface([{entries:[fixture.entry],conversationId:route}])]);
+    assert.ok(!JSON.stringify(projection).includes('final text'),String(change));
+    assert.ok(!JSON.stringify(projection).includes('chatgpt-content-reference'),String(change));
+  }
+});
+test('structured answers ignore render code, getters and data behind ordinary message bodies',()=>{
+  const f=referenceRow(), snapshot=()=>read([surface([{entries:[f.entry],conversationId:route}])])[1]?.text;
+  let called=0;
+  for(const field of ['code','constants','appData'])Object.defineProperty(f.model,field,{get(){called++;}});
+  assert.equal(snapshot(),'final text');
+  Object.defineProperty(f.model,'fallbackMarkdown',{get(){called++;}});
+  assert.equal(snapshot(),'');
+  f.answer.content='ordinary answer';
+  assert.equal(snapshot(),'ordinary answer');
+  assert.equal(called,0);
+});

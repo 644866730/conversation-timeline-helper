@@ -1,36 +1,77 @@
-:root{font:15px/1.65 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;color:#17221e;background:#f3f5f4}
+/* Screen controls follow the source tab. Printed paper stays neutral in both modes. */
+:root{font:15px/1.65 var(--font);color:var(--ink);background:var(--canvas)}
 *{box-sizing:border-box}
-body{margin:0}
-header{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:210mm;margin:16px auto;padding:0 12px;color:#42564d}
-#status{flex:1}
-#images{background:white;color:#295b4d;border:1px solid #b5c5bd}
-button{flex:none;padding:8px 16px;font:inherit;color:white;background:#295b4d;border:0;border-radius:6px;cursor:pointer}
-button:disabled{opacity:.55}
-main{max-width:210mm;margin:0 auto 24px;padding:14mm 16mm;background:white;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+body{margin:0;font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:1;background:var(--bar);border-bottom:1px solid var(--separator);backdrop-filter:saturate(170%) blur(20px)}
+.tools,.print-brand{display:flex;align-items:center}
+.tools{max-width:1060px;margin:auto;padding:14px 28px;gap:12px;min-height:68px}
+.print-brand{gap:7px;letter-spacing:-.03em;font-size:19px;font-weight:650;margin-right:8px}
+.print-brand svg{width:24px;height:24px;stroke:var(--accent);fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#status{flex:1;min-width:0;font-size:13px;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+button{border:none;border-radius:999px;font:550 14px/1.4 var(--font);cursor:pointer;padding:10px 19px;color:var(--on-action);background:var(--action);max-width:100%;overflow-wrap:anywhere;transition:background .16s}
+button:hover:not(:disabled){background:var(--action-hover)}
+#images{background:var(--tint);color:var(--accent)}
+#images:hover:not(:disabled){background:var(--hover)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--ring);outline-offset:3px}
+main{
+  max-width:210mm;margin:32px auto 50px;padding:14mm 16mm;background:var(--bg);overflow-wrap:anywhere;
+  border-radius:22px;box-shadow:var(--soft-shadow);
+}
 h1,h2,h3,h4,h5,h6{line-height:1.35;break-after:avoid}
-h1{font-size:1.7em;margin:0 0 .4em}
-#scope{color:#4b5651;margin:0 0 1.5em}
-.message{border-top:1px solid #c6d1cb;padding-top:.8em;margin:1.2em 0}
-.role{font-size:1.12em;color:#285747;margin:0 0 .6em}
-.body h1,.body h2,.body h3{font-size:1.12em;margin:1em 0 .45em}
+h1{font-size:2.34em;font-weight:650;margin:0 0 .38em;letter-spacing:-.045em}
+#scope{color:var(--muted);margin:0 0 2em;font-size:.94em}
+.message{border-top:1px solid var(--separator);padding-top:1.45em;margin:1.5em 0}
+.role{font-size:1.1em;font-weight:600;color:var(--accent);margin:0 0 .7em;letter-spacing:-.01em}
+.body h1,.body h2,.body h3{font-size:1.12em;margin:1em 0 .45em;letter-spacing:-.01em}
 p,ul,ol,blockquote,pre,table{margin:.5em 0 .85em}
 .body p,.body li{white-space:pre-line}
 ul,ol{padding-inline-start:1.6em}
-blockquote{border-inline-start:3px solid #b5c5bd;padding-inline-start:1em}
-pre,code{font: .92em/1.55 Consolas,"Microsoft YaHei",monospace;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
-pre{background:#f4f6f5;padding:.65em .85em;border:1px solid #dae0dc;border-radius:4px}
+blockquote{border-inline-start:3px solid var(--mint);padding-inline-start:1em}
+pre,code{font:.92em/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+pre{background:var(--canvas);padding:.8em 1em;border:1px solid var(--separator);border-radius:11px}
 pre code{font:inherit}
 table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.95em}
-th,td{border:1px solid #bbc6c0;text-align:start;padding:.3em .55em;vertical-align:top;overflow-wrap:anywhere}
+th,td{border:1px solid var(--line);text-align:start;padding:.4em .6em;vertical-align:top;overflow-wrap:anywhere}
 thead{display:table-header-group}
-th{background:#edf1ef}
+th{background:var(--canvas)}
 img{max-width:100%;max-height:210mm;object-fit:contain;vertical-align:middle}
-a{color:#23554e;text-decoration:underline}
+a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+@media screen and (max-width:860px){
+  .tools{padding:12px 20px;gap:9px;flex-wrap:wrap}
+  #status{min-width:min(100%,180px)}
+  .print-brand{margin-right:auto}
+  button{font-size:13px;padding:9px 14px}
+  main{margin:18px 14px;padding:30px 24px}
+}
+@media screen and (max-width:580px){
+  .tools{padding:12px 16px}
+  #status{order:3;flex:1 1 100%;font-size:12px}
+  #images{order:2;text-align:left}
+  main{margin:10px;padding:23px 17px;border-radius:18px}
+  h1{font-size:1.9em}
+}
+@media screen and (max-height:460px){header{position:static}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
 @page{size:auto;margin:15mm}
 @media print{
-  :root{font-size:10.5pt;background:white}
+  :root,:root[data-theme]{
+    color-scheme:light;font:10.5pt/1.65 "Segoe UI","Microsoft YaHei","PingFang SC",sans-serif;
+    color:#1d1d1f;background:white;--bg:white;--muted:#49494c;--accent:#164578;
+    --canvas:#f5f5f7;--separator:#c7c7cc;--line:#c7c7cc;--mint:#a1b1c8;
+  }
+  /* Keep the pre-2.1 paper density independent of the larger screen preview. */
+  body{font:10.5px/1.65 "Segoe UI",Arial,"Microsoft YaHei",sans-serif}
   header{display:none}
-  main{max-width:none;padding:0;margin:0}
+  main{max-width:none;padding:0;margin:0;border-radius:0;box-shadow:none}
+  h1{font-size:1.7em;margin:0 0 .4em;letter-spacing:normal}
+  #scope{font-size:1em;margin:0 0 1.5em}
+  .message{padding-top:.8em;margin:1.2em 0}
+  .role{font-size:1.12em;margin:0 0 .6em}
+  th,td{padding:.3em .55em}
+  pre,code{font-family:Consolas,"Microsoft YaHei",monospace}
+  pre{padding:.65em .85em;border-radius:4px}
   .message,.body,pre,table,tr{break-inside:auto}
   p,li{orphans:2;widows:2}
 }

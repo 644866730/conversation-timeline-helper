@@ -149,10 +149,17 @@ def run(context, name):
             expect(host.locator('.message-row')).to_have_count(1)
             search.fill('selected context should stay out')
             expect(host.locator('.message-row')).to_have_count(0)
+            # A temporary search scope cannot change the persistent rail preference.
+            host.locator('select').select_option('all')
+            expect(host.locator('.marker')).to_have_count(40)
+            search.fill('')
             host.locator('select').select_option('all')
             expect(host.locator('.marker')).to_have_count(80)
             search.fill('PRIVATE_REASONING_SENTINEL')
             expect(host.locator('.message-row')).to_have_count(0)
+            host.locator('select').select_option('user')
+            expect(host.locator('.marker')).to_have_count(80)
+            search.fill('')
             host.locator('select').select_option('user')
             expect(host.locator('.marker')).to_have_count(40)
             with page.expect_download() as pending:

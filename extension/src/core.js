@@ -1,12 +1,15 @@
 /* 对话时间轴助手 — core and MIT-licensed upstream layout adaptation. No runtime dependencies. */
 (function (root) {
   'use strict';
-  const VERSION = '1.12.1';
+  const VERSION = '2.1.2';
   const HOST_ID = 'gpt-timeline-next-root';
   const SETTING_PREFIX = 'gtn:setting:';
   const STAR_PREFIX = 'gtn:star:';
   const DEFAULTS = Object.freeze({
     enabled: true,
+    chatgptEnabled: true,
+    geminiEnabled: true,
+    hotkeys: Object.freeze({toggle:'Alt+Shift+T',search:'Alt+Shift+F'}),
     includeAssistant: false,
     theme: 'auto',
     language: 'auto',
@@ -39,9 +42,10 @@
   function normalizeSettings(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) input = {};
     const out = {...DEFAULTS};
-    for (const key of ['enabled', 'includeAssistant', 'smoothScroll', 'showPreview', 'keyboard']) {
+    for (const key of ['enabled', 'chatgptEnabled', 'geminiEnabled', 'includeAssistant', 'smoothScroll', 'showPreview', 'keyboard']) {
       if (typeof input[key] === 'boolean') out[key] = input[key];
     }
+    if (validHotkeys(input.hotkeys)) out.hotkeys = {toggle:input.hotkeys.toggle,search:input.hotkeys.search};
     if (['auto', 'light', 'dark'].includes(input.theme)) out.theme = input.theme;
     if (['auto','zh-CN','zh-TW','en','ja','ko','es','fr','de'].includes(input.language)) out.language = input.language;
     if (['left', 'right'].includes(input.side)) out.side = input.side;
@@ -52,6 +56,25 @@
       if (typeof input[key] === 'string') out[key] = input[key].trim().slice(0, 1000);
     }
     return out;
+  }
+  function validHotkeys(keys) {
+    return !!keys && ['toggle','search'].every(key => typeof keys[key] === 'string' &&
+      (keys[key] === '' || /^(Alt\+Shift|Ctrl\+Alt|Ctrl\+Shift)\+[A-Z0-9]$/.test(keys[key]))) &&
+      (!keys.toggle || keys.toggle !== keys.search);
+  }
+  function shortcutAction(settings,event) {
+    if (!settings.keyboard || !settings.enabled || event.isComposing || event.repeat || event.metaKey ||
+        event.getModifierState?.('AltGraph') || event.keyCode === 229) return '';
+    const prefix = [event.ctrlKey && 'Ctrl',event.altKey && 'Alt',event.shiftKey && 'Shift'].filter(Boolean).join('+');
+    const key = /^(?:Key([A-Z])|Digit([0-9]))$/.exec(event.code);
+    if (!key) return '';
+    const combo = prefix+'+'+(key[1] || key[2]);
+    return ['toggle','search'].find(k => settings.hotkeys[k] === combo) || '';
+  }
+  function settingsForSite(data, platform) {
+    const settings = settingsFromStorage(data);
+    settings.enabled = settings.enabled && settings[platform+'Enabled'] !== false;
+    return settings;
   }
   function settingsFromStorage(data) {
     const settings = {};
@@ -212,7 +235,7 @@
     return data;
   }
   const api = Object.freeze({VERSION, HOST_ID, SETTING_PREFIX, STAR_PREFIX, DEFAULTS, hash, clamp, normalizeText, excerpt,
-    normalizeSettings, settingsFromStorage, settingsToStorage, platformFromURL, platformName, scopeFromURL, routeFromURL, isConversationStart, starKey, matchesQuery, queryPreview, activeIndex, timelineGeometry, nearestIndex, isDense, nearbyWindow, isStarKey, validateBackup});
+    normalizeSettings, validHotkeys, shortcutAction, settingsForSite, settingsFromStorage, settingsToStorage, platformFromURL, platformName, scopeFromURL, routeFromURL, isConversationStart, starKey, fullSearchText, matchesQuery, queryPreview, activeIndex, timelineGeometry, nearestIndex, isDense, nearbyWindow, isStarKey, validateBackup});
   root.GTNextCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

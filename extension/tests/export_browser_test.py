@@ -75,6 +75,9 @@ def run(context, platform, output, pdf_python):
     page = context.new_page()
     if platform == "gemini":
         page.set_viewport_size({"width":360,"height":790})
+    theme = "dark" if platform == "gemini" else "light"
+    worker = context.service_workers[0] if context.service_workers else context.wait_for_event('serviceworker')
+    worker.evaluate("t=>chrome.storage.local.set({'gtn:setting:theme':t})",theme)
     url = SITES[platform]
     page.route(url, lambda route: route.fulfill(content_type="text/html; charset=utf-8", body=fixture(platform)))
     def serve_image(route):
@@ -107,6 +110,11 @@ def run(context, platform, output, pdf_python):
     assert 'ANSWER-START' not in read_markdown(page,host,'export-list')
     host.locator('input[value=PDF]').check()
     preview = open_pdf(context,host,'export-markdown')
+    expect(host).to_have_attribute('data-theme',theme)
+    expect(preview.locator('html')).to_have_attribute('data-theme',theme)
+    expected_color = 'rgb(28, 28, 30)' if theme == 'dark' else 'rgb(255, 255, 255)'
+    expect(preview.locator('main')).to_have_css('background-color',expected_color)
+    print("PASS", platform, "PDF screen follows the directory theme", theme, flush=True)
     expect(preview.locator('.role')).to_have_text(['提问 1','回复 1'])
     check_order(preview.locator('main').inner_text(),[PROMPT,*MARKERS])
     assert preview.locator('pre').first.text_content() == 'code_head()\n    code_tail()'
@@ -120,12 +128,22 @@ def run(context, platform, output, pdf_python):
     expect(preview.get_by_role('link',name='历史图像')).to_have_count(1)
     expect(preview.locator('#status')).to_contain_text('1 张原图')
     assert preview.get_by_role('link',name='数据来源').count() == 1
-    # Exercise the actual button, then print the same preview using Chromium's PDF engine.
-    preview.evaluate("window.addEventListener('beforeprint',()=>document.body.dataset.printed='yes')")
-    preview.locator('#print').click()
-    expect(preview.locator('body')).to_have_attribute('data-printed','yes')
+    assert preview.locator('header').is_visible()
+    assert preview.locator('.body p').first.evaluate("e=>getComputedStyle(e).fontSize") == '15px'
+    preview.emulate_media(media='print')
+    assert preview.locator('header').is_hidden()
+    assert preview.locator('main').evaluate("e=>getComputedStyle(e).backgroundColor") == 'rgb(255, 255, 255)'
+    assert preview.locator('.body p').first.evaluate("e=>getComputedStyle(e).fontSize") == '10.5px'
+    # Never overlap the native print dialog and CDP printToPDF. Edge can
+    # keep the native print job alive after the click has returned.
     target = output / (platform + '.pdf')
     preview.pdf(path=target,format='A4',print_background=True)
+    preview.emulate_media(media='screen')
+    expect(preview.locator('header')).to_be_visible()
+    # Attach after PDF generation so only the real button can satisfy this assertion.
+    preview.evaluate("window.addEventListener('beforeprint',()=>document.body.dataset.printed='yes',{once:true})")
+    preview.locator('#print').click()
+    expect(preview.locator('body')).to_have_attribute('data-printed','yes')
     preview.close()
     # PDF extraction runs in a separate interpreter when this machine keeps PDF tools in another runtime.
     subprocess.run([pdf_python,'-c',PDF_CHECK,str(target),PROMPT,*MARKERS],check=True)

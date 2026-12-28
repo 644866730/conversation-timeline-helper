@@ -16,7 +16,7 @@ v1.7.0 适配 Gemini 时还参考了上游 `extension/content-gemini.js` 中的�
 
 ## Marked
 
-PDF 预览页使用 Marked 17.0.5 在本地解析 Markdown。代码随扩展提供，完整许可见 `vendor/marked/LICENSE.md`。
+PDF 预览页和内容目录使用 Marked 17.0.5 在本地解析 Markdown。内容目录仅读取标记类型和文本，不把网页提供的 HTML 插入界面。代码随扩展提供，完整许可见 `vendor/marked/LICENSE.md`。
 
 ## 其他实现和开发依赖
 
